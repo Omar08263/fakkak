@@ -39,6 +39,7 @@ class Challenge:
     source: str          # full C source (ground truth, hidden from Seeker)
     target_src: str      # just the target function
     binary: str          # path to compiled binary (what the Seeker sees)
+    clean_src: str | None = None  # de-obfuscated equivalent (L5), the ideal recovery target
 
 
 def full_source(target_src: str) -> str:
@@ -91,10 +92,17 @@ class Hider:
         return f"(({x}) {op} ({y}))"
 
     def _obf_expr(self, depth: int) -> str:
+        return self._obf_pair(depth)[0]
+
+    def _obf_pair(self, depth: int) -> tuple[str, str]:
+        """(obfuscated, clean) forms of the same random expression; same rng draws as before."""
         if depth <= 0:
-            return self._leaf()
+            leaf = self._leaf()
+            return leaf, leaf
         op = self.rng.choice(BIN_OPS)
-        return self._mba(self._obf_expr(depth - 1), self._obf_expr(depth - 1), op)
+        lo, lc = self._obf_pair(depth - 1)
+        ro, rc = self._obf_pair(depth - 1)
+        return self._mba(lo, ro, op), f"({lc} {op} {rc})"
 
     # ---------- program families ----------
     def _gen_target(self, level: Level) -> str:
@@ -103,7 +111,8 @@ class Hider:
             c1, c2, c3 = (self.rng.randint(1, 99) for _ in range(3))
             body = f"    return a * {c1}ULL + b * {c2}ULL + {c3}ULL;"
         elif fam == "expr" and level.obfuscate:
-            e = self._obf_expr(level.depth)
+            e, clean = self._obf_pair(level.depth)
+            self._clean = "uint64_t target(uint64_t a, uint64_t b) {\n    return " + clean + ";\n}"
             # opaque predicate: x*(x+1) is always even
             body = (f"    uint64_t t = a * (a + 1ULL);\n"
                     f"    if ((t & 1ULL) == 0ULL)\n        return {e};\n"
@@ -142,6 +151,7 @@ class Hider:
         self.counter += 1
         cid = f"L{level.index}_{self.counter:04d}"
         opt = self.rng.choice(level.opts)
+        self._clean = None
         tsrc = self._gen_target(level)
         src = full_source(tsrc)
         d = os.path.join(self.workdir, cid)
@@ -153,7 +163,7 @@ class Hider:
         compile_c(cpath, bpath, opt)
         if level.strip:
             subprocess.run([toolchain.get().strip, "-s", bpath], check=True)
-        return Challenge(cid, level.index, opt, level.strip, src, tsrc, bpath)
+        return Challenge(cid, level.index, opt, level.strip, src, tsrc, bpath, self._clean)
 
 
 def compile_c(cpath: str, out: str, opt: str = "-O0", timeout: int = 60) -> None:

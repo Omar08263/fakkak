@@ -34,7 +34,8 @@ def _one(args):
     try:
         ch = Hider(seed=seed, workdir=work).make(get_level(level_idx))
         view = seeker_view(ch.binary)
-        v = Judge(n_tests=64, seed=seed).verify(ch.binary, ch.target_src, workdir=work)
+        target = ch.clean_src or ch.target_src   # L5: teach de-obfuscation, not copying the bloat
+        v = Judge(n_tests=64, seed=seed).verify(ch.binary, target, workdir=work)
         if not v.win:
             return None
         user = PROMPT.format(sig=SIG, asm=view, extra="").strip()
@@ -47,7 +48,7 @@ def _one(args):
             "messages": [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": user},
-                {"role": "assistant", "content": "```c\n" + ch.target_src.strip() + "\n```"},
+                {"role": "assistant", "content": "```c\n" + target.strip() + "\n```"},
             ],
         }
     except Exception:  # noqa: BLE001  (a failed generation is just skipped)

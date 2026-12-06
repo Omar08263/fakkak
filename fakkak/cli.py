@@ -27,10 +27,12 @@ def main(argv=None):
     f.add_argument("--seed", type=int, default=1000)
     f.add_argument("--workers", type=int, default=None)
     f.add_argument("--out", default="data/v0")
+    f.add_argument("--levels", default=None, help="comma-separated level indices, e.g. 2,4,5")
     args = p.parse_args(argv)
     if args.cmd == "factory":
         from .factory import build
-        print(json.dumps(build(args.per_level, args.out, args.seed, workers=args.workers), indent=2))
+        print(json.dumps(build(args.per_level, args.out, args.seed, workers=args.workers,
+                                     levels=[int(x) for x in args.levels.split(',')] if args.levels else None), indent=2))
         return
     seeker = make_seeker(args.seeker)
     if args.cmd == "arena":
