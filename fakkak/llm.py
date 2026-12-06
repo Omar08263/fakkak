@@ -1,7 +1,7 @@
 """Pluggable LLM backends (all optional; Fakkak runs fully without any of them).
 
 Choose with FAKKAK_LLM, e.g.
-    FAKKAK_LLM=gemini:gemini-2.0-flash   (needs GEMINI_API_KEY, free tier works)
+    FAKKAK_LLM=gemini:gemini-3.5-flash   (needs GEMINI_API_KEY, free tier works)
     FAKKAK_LLM=ollama:qwen2.5-coder:7b   (local Ollama at OLLAMA_HOST or localhost:11434)
     FAKKAK_LLM=litellm:<any litellm model string>   (if `pip install litellm`)
     FAKKAK_LLM=openai:<model>            (any OpenAI-compatible server; OPENAI_BASE_URL + OPENAI_API_KEY)
@@ -34,9 +34,9 @@ def complete(prompt: str, spec: str | None = None) -> str:
         key = os.environ.get("GEMINI_API_KEY")
         if not key:
             raise LLMUnavailable("GEMINI_API_KEY missing")
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         r = _post(url, {"contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {"temperature": 0.2}})
+                        "generationConfig": {"temperature": 0.2}}, {"x-goog-api-key": key})
         return r["candidates"][0]["content"]["parts"][0]["text"]
     if provider == "ollama":
         host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")

@@ -70,7 +70,7 @@ sudo apt install gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu qemu-user
 ### المُفكّك بالنموذج اللغوي (اختياري، مجاني)
 
 ```bash
-export FAKKAK_LLM=gemini:gemini-2.0-flash GEMINI_API_KEY=...   # الطبقة المجانية
+export FAKKAK_LLM=gemini:gemini-3.5-flash GEMINI_API_KEY=...   # الطبقة المجانية
 # أو محلي:  export FAKKAK_LLM=ollama:qwen2.5-coder:7b
 python -m fakkak bench --seeker hybrid
 ```
