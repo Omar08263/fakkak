@@ -1,0 +1,27 @@
+# Roadmap / خارطة الطريق
+
+## v0 (done, 2026-12-06)
+- [x] Hider: 7 template families, gcc -O0..-O3/-Os, strip, MBA + opaque predicates, feature check
+- [x] Seeker `lifter`: symbolic x86-64 lifter (forward branches, cmov/setcc, mul-high, div, stack, .rodata constants)
+- [x] Seeker `llm` / `hybrid`: pluggable backend (Gemini, Ollama, OpenAI-compatible, LiteLLM) + CEGIS self-repair
+- [x] Judge: differential testing, hidden inputs, counterexamples
+- [x] Arena: curriculum (promote after 3 wins in last 4), episodes.jsonl dataset
+- [x] Bench + baseline table, pytest suite, GitHub Actions CI
+
+## v0.1 (next)
+- [ ] Publish on GitHub
+- [ ] Run `hybrid` with a free LLM on levels 4 and 6; record the table
+- [ ] Lifter: natural loops -> `while` recovery; symbolic table loads -> array recovery
+- [ ] Readability: expression simplifier (fold masks, recognise MBA identities) to cut bloat
+- [ ] Curriculum: occasional frontier probes so a stuck Seeker still sees higher levels
+
+## v0.2
+- [ ] Proof-carrying explanations: every claim -> address range + an executable test
+- [ ] More signatures (pointers, structs, multiple args), calls between functions
+- [ ] Arabic explanation layer for recovered functions
+
+## Later
+- [ ] Spec mining: LLM-guided L* active automata learning for stateful programs
+- [ ] Collective verified function memory (hash of normalised asm -> verified C)
+- [ ] QLoRA fine-tune of a small coder model on episodes.jsonl (Kaggle/Colab free GPU)
+- [ ] Grants (TPU Research Cloud, NLnet) once the benchmark has results

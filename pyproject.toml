@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fakkak"
+version = "0.0.1"
+description = "فكّك — Arabic-first, open-source agentic reverse engineering: a self-play arena where a Hider writes programs and a Seeker recovers them from binaries, verified by differential testing."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = ["capstone>=5", "pyelftools>=0.29"]
+
+[project.optional-dependencies]
+llm = ["litellm"]
+dev = ["pytest"]
+
+[project.scripts]
+fakkak = "fakkak.cli:main"
+
+[tool.setuptools]
+packages = ["fakkak"]

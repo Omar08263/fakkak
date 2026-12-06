@@ -1,0 +1,107 @@
+<div dir="rtl">
+
+# فكّك (Fakkak)
+
+**نظام هندسة عكسية بالوكلاء، مفتوح المصدر، عربي أولاً.**
+
+فكّك بيتعلّم يفكّ البرامج المترجمة (binaries) ويرجّعها لكود مفهوم، عن طريق **ملعب لعب ذاتي**: وكيل بيخبّي ووكيل بيفكّك، وحكم مبيصدّقش حد غير بالاختبارات.
+
+## الفكرة في سطرين
+
+- **المُخبّئ (Hider):** بيكتب برامج C صغيرة مصدرها معروف، يترجمها بمستويات تحسين مختلفة لـ gcc، ويشيل الرموز (strip) ويعمل تمويه.
+- **المُفكّك (Seeker):** بيشوف الـ binary بس، ولازم يرجّع دالة C مكافئة.
+- **الحكم (Judge):** بيترجم كود المُفكّك ويشغّله هو والأصلي على مدخلات بيولّدها بنفسه (حالات حدّية + عشوائي). لو كل المخرجات اتطابقت: فوز. مفيش رأي، فيه إثبات تشغيلي.
+- **المنهج (Curriculum):** كل ما المُفكّك يكسب، المُخبّئ يصعّب المستوى. وكل جولة بتتسجّل كبيانات تدريب مضمونة الصحة (المصدر الحقيقي + التجميع + المحاولة + الحكم)، بلا حدود، زي فكرة AlphaZero.
+
+## المستويات (v0)
+
+| المستوى | العائلة | الوصف |
+|---|---|---|
+| 0 | linear | `a*c1 + b*c2 + c3`، بدون تحسين، بالرموز |
+| 1 | expr | تعبيرات حسابية/بتية صغيرة، `-O1`، بدون رموز |
+| 2 | deep-expr | تعبيرات أعمق فيها قسمة وباقي على ثوابت، `-O2/-O3/-Os` |
+| 3 | branch | if/else على مقارنة (cmov أو قفزات حقيقية) |
+| 4 | loop | حلقة محدودة بتجمّع قيمة |
+| 5 | obfuscated | تمويه MBA (حساب بولياني مختلط) + شروط معتمة |
+| 6 | table | جدول في `.rodata` بيتفهرس بالمدخل |
+
+المُخبّئ بيتأكد إن الخاصية فعلاً موجودة في الـ binary (مثلاً إن الحلقة ما اتشالتش بالتحسين) قبل ما يقدّم التحدي.
+
+## أول نتائج (baseline)
+
+المُفكّك الأساسي `lifter` هو منفّذ رمزي صغير لـ x86-64 مكتوب من الصفر، **من غير أي نموذج لغوي**. 25 تحدي لكل مستوى، 256 اختبار تفاضلي لكل تحدي:
+
+</div>
+
+| Level | Family | gcc | Stripped | N | Wins | Win rate | Median bloat (wins) |
+|---|---|---|---|---|---|---|---|
+| 0 | linear | -O0 | no | 25 | 25 | 100% | 2.86x |
+| 1 | expr | -O1 | yes | 25 | 25 | 100% | 1.4x |
+| 2 | deep-expr | -O2/-O3/-Os | yes | 25 | 25 | 100% | 2.41x |
+| 3 | branch | -O0/-O1/-O2 | yes | 25 | 25 | 100% | 1.53x |
+| 4 | loop | -O1/-O2 | yes | 25 | 0 | 0% | - |
+| 5 | obfuscated | -O0..-O3 | yes | 25 | 25 | 100% | 0.96x |
+| 6 | table | -O1/-O2 | yes | 25 | 0 | 0% | - |
+| **all** | | | | 175 | 125 | 71% | |
+
+<div dir="rtl">
+
+**القراءة:**
+- الكود المستقيم والتفرّعات اتحلّت كلها، حتى مع `-O3` وبدون رموز.
+- **الحلقات والذاكرة الرمزية هي الحدود الحالية (0%)**، وده بالظبط المكان اللي المُفكّك بالنموذج اللغوي لازم يدخل فيه.
+- التمويه (MBA) ما وقفش المُفكّك من ناحية الصحة، لأن الرفع الرمزي بيحافظ على المعنى حرفياً. يعني **الصحة لوحدها مقياس ناقص**: عشان كده بنقيس كمان "التضخّم" (bloat = حجم الكود المسترجع ÷ حجم الأصلي). الهدف الجاي: كود صحيح **ومقروء**.
+- في حلقة اللعب الذاتي (30 جولة) المُخبّئ صعّد من المستوى 0 لـ 4 في 12 جولة، وبعدها المُفكّك وقف عند الحلقات.
+
+## التشغيل
+
+```bash
+pip install -e ".[dev]"
+python -m fakkak bench --per-level 10          # المعيار الثابت
+python -m fakkak arena --rounds 30             # حلقة اللعب الذاتي
+pytest -q
+```
+
+على جهاز x86-64 محتاج `gcc` و`binutils` بس. على ARM (لابتوب ARM، Termux، سيرفر ARM):
+
+```bash
+sudo apt install gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu qemu-user
+```
+
+### المُفكّك بالنموذج اللغوي (اختياري، مجاني)
+
+```bash
+export FAKKAK_LLM=gemini:gemini-2.0-flash GEMINI_API_KEY=...   # الطبقة المجانية
+# أو محلي:  export FAKKAK_LLM=ollama:qwen2.5-coder:7b
+python -m fakkak bench --seeker hybrid
+```
+
+`hybrid` بيجرّب الرافع الرمزي الأول، ولو استسلم بيدّي التجميع للنموذج، وبعدين **يصحّح نفسه بأمثلة مضادة** بيلاقيها لما يشغّل الـ binary بنفسه (حلقة CEGIS). الحكم بيستخدم مدخلات مخفية مختلفة.
+
+## البيانات
+
+كل جولة بتتكتب في `runs/<run>/episodes.jsonl`: المصدر المخفي، التجميع، الكود المسترجع، نتيجة الاختبارات، المثال المضاد. ده الأساس لتدريب نموذج متخصص في الهندسة العكسية (QLoRA على GPU مجاني).
+
+## النطاق القانوني
+
+فكّك معمول للبرامج اللي **إنت ولّدتها**، أو مفتوحة المصدر، أو عندك ترخيص بتحليلها. التحديات كلها بيولّدها المُخبّئ بنفسه.
+
+## خارطة الطريق
+
+شوف [docs/ROADMAP.md](docs/ROADMAP.md): المُفكّك بالنموذج، الشروحات حاملة الإثبات، استخراج المواصفات بـ L*، وذاكرة الدوال المُتحقّق منها.
+
+</div>
+
+---
+
+## English summary
+
+**Fakkak** ("take it apart" in Arabic) is an Arabic-first, open-source agentic reverse-engineering system built around a **self-play arena**:
+
+- A **Hider** generates small C programs with known source, compiles them with varied gcc optimisation levels, strips and obfuscates them, and checks the intended feature survived compilation.
+- A **Seeker** sees only the x86-64 binary and must return an equivalent C function.
+- A **Judge** compiles the recovered C and runs **differential tests** (edge cases + random 64-bit inputs) against the original. Win = all outputs match.
+- A **curriculum** escalates difficulty as the Seeker wins; every episode is logged as ground-truth training data.
+
+v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** and **0% of loops and table lookups**, which is the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
+
+Runs on CPU, zero budget. MIT licensed. Roadmap: LLM Seeker, proof-carrying explanations, L*-based spec mining, collective verified function memory, a fine-tuned small RE model.
