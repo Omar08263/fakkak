@@ -28,4 +28,5 @@
 - [ ] Grants (TPU Research Cloud, NLnet) once the benchmark has results
 
 - [x] Data factory v0 (`python -m fakkak factory`): 6,779 verified asm->C pairs (6,142 train / 637 test, split by assembly hash, seeds disjoint from bench), 7.7 min on 2 CPU cores
-- [ ] QLoRA a small Qwen Coder on Kaggle with data/v0, evaluate with `bench` on seed 0
+- [x] QLoRA v0: Qwen2.5-Coder-1.5B, 1 epoch on data/v0 (Colab free T4): 3/140 -> 33/140 functional equivalence (results/qlora_v0.md)
+- [ ] QLoRA v1: more data for loops (L4) and L5, 2+ epochs, compare with hybrid on `bench`
