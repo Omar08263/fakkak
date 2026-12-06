@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 
 from .arena import Arena
 from .bench import run_bench, to_markdown
@@ -21,7 +22,16 @@ def main(argv=None):
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--seeker", default="lifter", choices=["lifter", "llm", "hybrid"])
     b.add_argument("--out", default="runs/bench")
+    f = sub.add_parser("factory", help="generate verified (asm -> C) training pairs")
+    f.add_argument("--per-level", type=int, default=200)
+    f.add_argument("--seed", type=int, default=1000)
+    f.add_argument("--workers", type=int, default=None)
+    f.add_argument("--out", default="data/v0")
     args = p.parse_args(argv)
+    if args.cmd == "factory":
+        from .factory import build
+        print(json.dumps(build(args.per_level, args.out, args.seed, workers=args.workers), indent=2))
+        return
     seeker = make_seeker(args.seeker)
     if args.cmd == "arena":
         recs = Arena(seeker, seed=args.seed, outdir=args.out).run(args.rounds)

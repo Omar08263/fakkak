@@ -26,3 +26,6 @@
 - [ ] Collective verified function memory (hash of normalised asm -> verified C)
 - [ ] QLoRA fine-tune of a small coder model on episodes.jsonl (Kaggle/Colab free GPU)
 - [ ] Grants (TPU Research Cloud, NLnet) once the benchmark has results
+
+- [x] Data factory v0 (`python -m fakkak factory`): 6,779 verified asm->C pairs (6,142 train / 637 test, split by assembly hash, seeds disjoint from bench), 7.7 min on 2 CPU cores
+- [ ] QLoRA a small Qwen Coder on Kaggle with data/v0, evaluate with `bench` on seed 0

@@ -58,3 +58,12 @@ def test_arena_escalates(tmp_path):
     recs = Arena(LifterSeeker(), seed=1, outdir=str(tmp_path)).run(rounds=8, verbose=False)
     assert max(r["level"] for r in recs) >= 2
     assert (tmp_path / "episodes.jsonl").read_text().count("\n") == 8
+
+
+def test_factory_pairs_verified(tmp_path):
+    from fakkak.factory import build
+    st = build(2, str(tmp_path), seed0=4242, workers=1)
+    assert st["kept"] >= 10
+    import json
+    r = json.loads(open(tmp_path / "train.jsonl").readline())
+    assert r["messages"][2]["content"].startswith("```c")

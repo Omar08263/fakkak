@@ -57,6 +57,17 @@ Assembly:
 """
 
 
+def seeker_view(binary_path: str) -> str:
+    """Everything a Seeker may see: the target's disassembly plus the data it reads."""
+    bn = Binary(binary_path)
+    fn = bn.target_func()
+    asm = fn.text()
+    data = bn.data_dump(fn)
+    if data:
+        asm += "\n\nData referenced via rip-relative addresses (little-endian uint64 words):\n" + data
+    return asm
+
+
 def extract_c(text: str) -> str | None:
     m = re.search(r"```(?:c|C)?\s*\n(.*?)```", text, re.S)
     code = m.group(1) if m else text
@@ -72,12 +83,7 @@ class LLMSeeker(Seeker):
     def solve(self, binary_path: str) -> Attempt:
         from .judge import Judge, run_binary   # local import to avoid a cycle
         try:
-            bn = Binary(binary_path)
-            fn = bn.target_func()
-            asm = fn.text()
-            data = bn.data_dump(fn)
-            if data:
-                asm += "\n\nData referenced via rip-relative addresses (little-endian uint64 words):\n" + data
+            asm = seeker_view(binary_path)
         except Exception as e:  # noqa: BLE001
             return Attempt(None, self.name, f"disasm failed: {e}")
         rng = random.Random(binary_path)
