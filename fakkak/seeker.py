@@ -72,7 +72,12 @@ class LLMSeeker(Seeker):
     def solve(self, binary_path: str) -> Attempt:
         from .judge import Judge, run_binary   # local import to avoid a cycle
         try:
-            asm = Binary(binary_path).target_func().text()
+            bn = Binary(binary_path)
+            fn = bn.target_func()
+            asm = fn.text()
+            data = bn.data_dump(fn)
+            if data:
+                asm += "\n\nData referenced via rip-relative addresses (little-endian uint64 words):\n" + data
         except Exception as e:  # noqa: BLE001
             return Attempt(None, self.name, f"disasm failed: {e}")
         rng = random.Random(binary_path)

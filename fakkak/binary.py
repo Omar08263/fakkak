@@ -21,6 +21,18 @@ class Func:
     def text(self) -> str:
         return "\n".join(f"{i.address:#x}: {i.mnemonic} {i.op_str}".rstrip() for i in self.insns)
 
+    def rip_refs(self) -> list:
+        """Absolute addresses of rip-relative memory operands (constants, tables)."""
+        from capstone.x86 import X86_OP_MEM
+        out = []
+        for i in self.insns:
+            for op in i.operands:
+                if op.type == X86_OP_MEM and op.mem.base and i.reg_name(op.mem.base) == "rip":
+                    out.append(i.address + i.size + op.mem.disp)
+            if i.mnemonic == "lea" and "rip" in i.op_str:
+                pass
+        return sorted(set(out))
+
 
 class Binary:
     def __init__(self, path: str):
@@ -87,6 +99,19 @@ class Binary:
                 if self.text_lo <= t < self.text_hi and t != main:
                     return t
         raise RuntimeError("could not locate target")
+
+    def data_dump(self, func: "Func", qwords: int = 32) -> str:
+        """Show the data a function reads through rip-relative addresses, as uint64 words,
+        so a Seeker can recover lookup tables (reading .rodata is fair: it is in the binary)."""
+        lines = []
+        for a in func.rip_refs():
+            try:
+                raw = self._bytes_at(a, qwords * 8)
+            except ValueError:
+                continue
+            words = [int.from_bytes(raw[k:k + 8], "little") for k in range(0, len(raw) - 7, 8)]
+            lines.append(f"{a:#x}: " + ", ".join(f"0x{w:x}" for w in words))
+        return "\n".join(lines)
 
     def target_func(self) -> Func:
         """Disassemble target. Follows a CFG-ish sweep: keeps going past ret while

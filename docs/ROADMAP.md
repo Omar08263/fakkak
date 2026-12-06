@@ -9,8 +9,9 @@
 - [x] Bench + baseline table, pytest suite, GitHub Actions CI
 
 ## v0.1 (next)
-- [ ] Publish on GitHub
-- [ ] Run `hybrid` with a free LLM on levels 4 and 6; record the table
+- [x] Private GitHub repo (Omar08263/fakkak); go public after table numbers
+- [x] hybrid + gemini-3.5-flash: loops 0% -> 90%, overall 71% -> 84%
+- [ ] Re-run level 6 (tables) after free-tier quota resets, now with .rodata dump + backoff
 - [ ] Lifter: natural loops -> `while` recovery; symbolic table loads -> array recovery
 - [ ] Readability: expression simplifier (fold masks, recognise MBA identities) to cut bloat
 - [ ] Curriculum: occasional frontier probes so a stuck Seeker still sees higher levels

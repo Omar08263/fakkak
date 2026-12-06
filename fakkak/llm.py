@@ -18,11 +18,22 @@ class LLMUnavailable(Exception):
     pass
 
 
-def _post(url: str, payload: dict, headers: dict | None = None, timeout: int = 120) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+def _post(url: str, payload: dict, headers: dict | None = None, timeout: int = 120,
+          retries: int = 4) -> dict:
+    """POST with exponential backoff on rate limits / overload (free tiers hit these)."""
+    import time
+    import urllib.error
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json", **(headers or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == retries:
+                raise
+            wait = float(e.headers.get("Retry-After") or 0) or min(60, 5 * 2 ** attempt)
+            time.sleep(wait)
 
 
 def complete(prompt: str, spec: str | None = None) -> str:

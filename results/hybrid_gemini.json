@@ -1,0 +1,86 @@
+[
+  {
+    "level": 0,
+    "name": "linear",
+    "opts": "-O0",
+    "strip": false,
+    "n": 10,
+    "wins": 10,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 2.71
+  },
+  {
+    "level": 1,
+    "name": "expr",
+    "opts": "-O1",
+    "strip": true,
+    "n": 10,
+    "wins": 10,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 1.33
+  },
+  {
+    "level": 2,
+    "name": "deep-expr",
+    "opts": "-O2/-O3/-Os",
+    "strip": true,
+    "n": 10,
+    "wins": 10,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 2.62
+  },
+  {
+    "level": 3,
+    "name": "branch",
+    "opts": "-O0/-O1/-O2",
+    "strip": true,
+    "n": 10,
+    "wins": 10,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 1.54
+  },
+  {
+    "level": 4,
+    "name": "loop",
+    "opts": "-O1/-O2",
+    "strip": true,
+    "n": 10,
+    "wins": 9,
+    "win_rate": 0.9,
+    "mean_test_pass": 0.9,
+    "gave_up": 1,
+    "median_bloat": 1.0
+  },
+  {
+    "level": 5,
+    "name": "obfuscated",
+    "opts": "-O0/-O1/-O2/-O3",
+    "strip": true,
+    "n": 10,
+    "wins": 10,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 1.12
+  },
+  {
+    "level": 6,
+    "name": "table",
+    "opts": "-O1/-O2",
+    "strip": true,
+    "n": 10,
+    "wins": 0,
+    "win_rate": 0.0,
+    "mean_test_pass": 0.009,
+    "gave_up": 4,
+    "median_bloat": null
+  }
+]
