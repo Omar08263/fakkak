@@ -29,4 +29,5 @@
 
 - [x] Data factory v0 (`python -m fakkak factory`): 6,779 verified asm->C pairs (6,142 train / 637 test, split by assembly hash, seeds disjoint from bench), 7.7 min on 2 CPU cores
 - [x] QLoRA v0: Qwen2.5-Coder-1.5B, 1 epoch on data/v0 (Colab free T4): 3/140 -> 33/140 functional equivalence (results/qlora_v0.md)
-- [ ] QLoRA v1: more data for loops (L4) and L5, 2+ epochs, compare with hybrid on `bench`
+- [x] QLoRA v1: 10.1k pairs (more L4/L5), continued from v0, Kaggle free T4: 33/140 -> 44/140 (L4 2->6, L5 0->1, L6 8->10; results/qlora_v1.md)
+- [ ] P2: self-play expert iteration on Kaggle (model solves fresh arena problems, judge keeps only verified-correct, retrain)
