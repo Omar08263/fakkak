@@ -88,6 +88,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] == "agent":
         raise SystemExit(agent_main(argv[1:]))
+    if argv and argv[0] == "fusion-bench":
+        from .agent.fusion_bench import main as fusion_bench_main
+        raise SystemExit(fusion_bench_main(argv[1:]))
     p = argparse.ArgumentParser(prog="fakkak", description="فكّك — Self-Play Arena for reverse engineering")
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("arena", help="run the self-play loop with curriculum")
@@ -108,6 +111,8 @@ def main(argv=None):
     f.add_argument("--levels", default=None, help="comma-separated level indices, e.g. 2,4,5")
     sub.add_parser("agent", help="Fakkak Agent: binary + Arabic question -> verified Arabic report "
                                  "(fakkak agent BINARY \"سؤال\"; or a single tool: call/verify/disasm/...)")
+    sub.add_parser("fusion-bench", help="Fakkak Fusion phase 1: each decompiler alone vs proof-selected "
+                                        "fusion (fakkak fusion-bench --out results/fusion_p1)")
     args = p.parse_args(argv)
     if args.cmd == "factory":
         from .factory import build

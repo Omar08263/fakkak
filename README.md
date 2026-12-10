@@ -129,7 +129,7 @@ python -m fakkak agent mcp                               # نفس الأدوات
 ## الخطط والتصميم
 
 - [الخطة الكبرى](docs/MASTER_PLAN_AR.md): الركائز السبع والمراحل.
-- [المِصهر (Fakkak Fusion)](docs/FUSION_AR.md): صهر Ghidra/angr/RetDec/rizin/Frida والبرهان هو الحَكَم.
+- [المِصهر (Fakkak Fusion)](docs/FUSION_AR.md): صهر Ghidra/angr/RetDec/rizin/Frida والبرهان هو الحَكَم. **المرحلة 1 شغّالة:** `python -m fakkak fusion-bench` يشغّل مُرفِع فكّك + angr + RetDec على نفس الدالة ويختار المُثبت — 21/24 مُثبت مقابل 20/24 لأحسن أداة لوحدها، وصفر كود غلط ([النتائج](results/fusion_p1.md)).
 - [خطط مجنونة شبه مستحيلة](docs/MOONSHOTS_AR.md): الأفكار الطموحة وبذرة كل واحدة.
 
 ## النطاق القانوني
@@ -156,5 +156,7 @@ python -m fakkak agent mcp                               # نفس الأدوات
 v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** and **0% of loops and table lookups**, which is the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
 
 **Fakkak Agent v0** (`python -m fakkak agent BINARY "question"`, also an MCP server) answers Arabic questions about an ELF x86-64 binary with an Arabic report in which every claim carries its addresses and a replayable check, tiered smt_proven / test_proven / refuted / unverifiable (angr+z3 proofs, differential execution in Unicorn, counterexamples), plus behaviour-spec mining and a verified function memory. See [docs/AGENT.md](docs/AGENT.md).
+
+**Fakkak Fusion phase 1** (`python -m fakkak fusion-bench`) runs Fakkak's lifter, angr's decompiler and RetDec on the same function and keeps the candidate the verifier proves: 21/24 proven vs 20/24 for the best single tool (angr), with zero wrong outputs shipped (angr alone: 4, RetDec: 11). See [results/fusion_p1.md](results/fusion_p1.md).
 
 Runs on CPU, zero budget. MIT licensed. Roadmap: LLM Seeker, proof-carrying explanations, L*-based spec mining, collective verified function memory, a fine-tuned small RE model.
