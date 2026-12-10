@@ -79,6 +79,16 @@ Qwen2.5-Coder-1.5B اتدرّب إيبوك واحد على بيانات المص
 
 **v1** (609 خطوة على 10,101 زوج فيها لوبات أكتر، T4 مجاني على Kaggle): **44/140 (31.4%)** على نفس المسائل؛ اللوبات (L4) من 2 لـ 6 من 20، والجداول (L6) 10 من 20، وL5 أول نجاح. التفاصيل في `results/qlora_v1.md`.
 
+**P2 جولة 1 (لعب ذاتي):** v1 حلّ 641 من 1,992 مسألة جديدة والحَكَم احتفظ بالصح بس، والفاشلة اتعلّم منها بالحل الحقيقي. على نفس الـ140 (تقييم GPU): **من 40/140 لـ 57/140 (40.7%)**، تحسّن في كل المستويات. التفاصيل في `results/selfplay_r1.md`.
+
+| النموذج (نفس الـ140 مسألة) | L0 | L1 | L2 | L3 | L4 | L5 | L6 | الكل |
+|---|---|---|---|---|---|---|---|---|
+| Base (CPU q8) | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 3/140 |
+| v0 (CPU q8) | 4 | 13 | 1 | 5 | 2 | 0 | 8 | 33/140 |
+| v1 (CPU q8) | 6 | 11 | 4 | 6 | 6 | 1 | 10 | 44/140 |
+| v1 (GPU fp16) | 5 | 11 | 3 | 5 | 6 | 2 | 8 | 40/140 |
+| **v2 = P2 r1 (GPU fp16)** | **11** | **13** | **6** | **6** | **8** | **3** | **10** | **57/140** |
+
 ## التشغيل
 
 ```bash
@@ -158,5 +168,7 @@ v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. 
 **Fakkak Agent v0** (`python -m fakkak agent BINARY "question"`, also an MCP server) answers Arabic questions about an ELF x86-64 binary with an Arabic report in which every claim carries its addresses and a replayable check, tiered smt_proven / test_proven / refuted / unverifiable (angr+z3 proofs, differential execution in Unicorn, counterexamples), plus behaviour-spec mining and a verified function memory. See [docs/AGENT.md](docs/AGENT.md).
 
 **Fakkak Fusion phase 1** (`python -m fakkak fusion-bench`) runs Fakkak's lifter, angr's decompiler and RetDec on the same function and keeps the candidate the verifier proves: 21/24 proven vs 20/24 for the best single tool (angr), with zero wrong outputs shipped (angr alone: 4, RetDec: 11). See [results/fusion_p1.md](results/fusion_p1.md).
+
+**Small RE model (QLoRA, Qwen2.5-Coder-1.5B)** on the same 140 held-out problems, native-gcc functional equivalence: base 3/140 → v0 33 → v1 44 (CPU llama.cpp q8_0). **P2 self-play round 1** (v1 solves 641 of 1,992 fresh problems, judge keeps only verified ones, failures hard-mined): v1 40/140 → **v2 57/140 (40.7%)** on the GPU fp16 eval, up on every level. See [results/selfplay_r1.md](results/selfplay_r1.md).
 
 Runs on CPU, zero budget. MIT licensed. Roadmap: LLM Seeker, proof-carrying explanations, L*-based spec mining, collective verified function memory, a fine-tuned small RE model.

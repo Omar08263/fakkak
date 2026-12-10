@@ -1,0 +1,89 @@
+{
+ "round": "P2 self-play round 1 (expert iteration)",
+ "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct + fakkak QLoRA (v1 -> v2)",
+ "hardware": "Kaggle T4 x2 (one GPU used), 7559 s wall time (126 min)",
+ "notebook": "https://www.kaggle.com/code/omw90op/fakkak-p2-selfplay-r1",
+ "notebook_outputs": [
+  "p2_results.json",
+  "selfplay_solved.jsonl",
+  "out_p2/fakkak-lora (v2 adapter)"
+ ],
+ "input_dataset": "omw90op/fakkak-p2-r1 (eval_core.py, eval140.jsonl, problems.jsonl, replay.jsonl, lora_v1)",
+ "eval": {
+  "set": "eval140 (same 140 held-out problems as v0/v1, 20 per level)",
+  "runtime": "HF transformers fp16, LoRA merged, greedy, max_new_tokens 512, GPU",
+  "judge": "native gcc functional equivalence, 128 random + 4 edge inputs (notebooks/eval_core.py)",
+  "v1_gpu": {
+   "total": 40,
+   "n": 140,
+   "per_level": {
+    "L0": 5,
+    "L1": 11,
+    "L2": 3,
+    "L3": 5,
+    "L4": 6,
+    "L5": 2,
+    "L6": 8
+   }
+  },
+  "v2_gpu": {
+   "total": 57,
+   "n": 140,
+   "per_level": {
+    "L0": 11,
+    "L1": 13,
+    "L2": 6,
+    "L3": 6,
+    "L4": 8,
+    "L5": 3,
+    "L6": 10
+   }
+  },
+  "delta_per_level": {
+   "L0": 6,
+   "L1": 2,
+   "L2": 3,
+   "L3": 1,
+   "L4": 2,
+   "L5": 1,
+   "L6": 2
+  },
+  "note": "v1 scored 44/140 on the CPU llama.cpp q8_0 eval (results/qlora_v1.md); the 40 here is the GPU fp16 backend. Compare only within one backend."
+ },
+ "selfplay": {
+  "fresh_problems": 1992,
+  "samples_per_problem": 4,
+  "temperature": 0.8,
+  "attempted": 1992,
+  "solved": 641,
+  "solve_rate": 0.3218,
+  "solved_per_level": {
+   "L0": 83,
+   "L1": 82,
+   "L2": 36,
+   "L3": 52,
+   "L4": 154,
+   "L5": 44,
+   "L6": 190
+  },
+  "failed_per_level": {
+   "L0": 67,
+   "L1": 50,
+   "L2": 345,
+   "L3": 98,
+   "L4": 238,
+   "L5": 343,
+   "L6": 210
+  }
+ },
+ "retrain": {
+  "mix": "641 own verified solutions + 1351 failures x2 with ground truth (hard mining) + 1500 v1 replay",
+  "examples": 4843,
+  "used_le_1024_tokens": 4663,
+  "steps": 292,
+  "epochs": 1,
+  "lr": 5e-05,
+  "batch": "1 x grad-accum 16",
+  "init": "continued from v1 adapter"
+ }
+}

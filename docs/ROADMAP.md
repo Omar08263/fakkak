@@ -39,4 +39,6 @@
 - [x] Data factory v0 (`python -m fakkak factory`): 6,779 verified asm->C pairs (6,142 train / 637 test, split by assembly hash, seeds disjoint from bench), 7.7 min on 2 CPU cores
 - [x] QLoRA v0: Qwen2.5-Coder-1.5B, 1 epoch on data/v0 (Colab free T4): 3/140 -> 33/140 functional equivalence (results/qlora_v0.md)
 - [x] QLoRA v1: 10.1k pairs (more L4/L5), continued from v0, Kaggle free T4: 33/140 -> 44/140 (L4 2->6, L5 0->1, L6 8->10; results/qlora_v1.md)
-- [ ] P2: self-play expert iteration on Kaggle (model solves fresh arena problems, judge keeps only verified-correct, retrain)
+- [x] P2 round 1: self-play expert iteration on Kaggle T4 (v1 solved 641/1,992 fresh problems, judge kept only verified, failures hard-mined, 4,663 examples / 292 steps): GPU eval v1 40/140 -> v2 57/140, up on every level (results/selfplay_r1.md)
+- [ ] Next: A/B a 4B base (Qwen3.5-4B, fresh QLoRA on v1 data + 641 self-play solutions) vs v2 57/140 on the same eval140 + judge (notebooks/fakkak_ab_qwen4b_kaggle.ipynb)
+- [ ] Then: P2 round 2 self-play from the winner of the A/B
