@@ -16,6 +16,15 @@
 - [ ] Readability: expression simplifier (fold masks, recognise MBA identities) to cut bloat
 - [ ] Curriculum: occasional frontier probes so a stuck Seeker still sees higher levels
 
+## Agent v0 (done, 2026-12-10)
+- [x] `python -m fakkak agent BINARY "سؤال"` -> Arabic report; every claim = addresses + replayable check (docs/AGENT.md)
+- [x] Tools: inspect, functions (stripped discovery, CRT glue excluded), disasm, xrefs, lift, call (Unicorn harness, any host), verify, mine_spec, recall, ask, investigate
+- [x] verify tiers: smt_proven (angr+z3) | test_proven (differential) | refuted (counterexample) | unverifiable
+- [x] Spec mining: range/affine/monotone/piecewise/FSM tables/known hashes/length gates; accepting inputs via coverage fuzzing + cmp-log + static compare dictionary
+- [x] Verified function memory (normalised-insn hash + 3-gram near match, re-verified on recall)
+- [x] MCP server (official SDK, plain JSON-RPC fallback); 3 demos in docs/agent_demo/
+- [ ] Next: pointer/struct signatures, calls between functions, LLM Seeker inside investigate, PE/ARM targets, causal patch-and-run experiments
+
 ## v0.2
 - [ ] Proof-carrying explanations: every claim -> address range + an executable test
 - [ ] More signatures (pointers, structs, multiple args), calls between functions

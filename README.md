@@ -108,6 +108,30 @@ python -m fakkak bench --seeker hybrid
 
 كل جولة بتتكتب في `runs/<run>/episodes.jsonl`: المصدر المخفي، التجميع، الكود المسترجع، نتيجة الاختبارات، المثال المضاد. ده الأساس لتدريب نموذج متخصص في الهندسة العكسية (QLoRA على GPU مجاني).
 
+## وكيل فكّك (Agent v0)
+
+ملف تنفيذي + سؤال بالعربي ← تقرير عربي، **كل ادعاء فيه بعناوينه وبفحص قابل لإعادة التشغيل** (✅ مُثبت / ❌ مرفوض / ⚠️ غير مُتحقق):
+
+```bash
+pip install -e ".[agent]"          # unicorn + mcp + angr/z3 (طبقة البرهان الرياضي)
+python -m fakkak agent ./prog "إيه مفتاح الترخيص اللي البرنامج ده بيقبله؟" --out report.md
+python -m fakkak agent verify ./prog mix recovered.c     # smt_proven | test_proven | refuted | unverifiable
+python -m fakkak agent mcp                               # نفس الأدوات كـ MCP server
+```
+
+- **verify**: إثبات SMT (angr + z3) للدوال الصغيرة، أو اختبار تفاضلي على N مدخل، أو رفض بمثال مضاد قابل للإعادة.
+- **mine_spec**: يستقرئ فرضيات سلوك (مدى، خطية، آلة حالات، هاش معروف زي djb2/FNV-1a، شرط طول، مفتاح مقبول) ويفحص كل واحدة على مجال أوسع.
+- **ذاكرة الدوال المُثبتة**: أي دالة اتثبتت تتعرف تاني في أي ملف (hash طبيعي للتعليمات) ويتعاد التحقق منها.
+- كله شغّال على أي جهاز (ARM أو x86) لأن الدوال بتتنفّذ في محاكي Unicorn.
+
+التفاصيل: [docs/AGENT.md](docs/AGENT.md) • أمثلة بتقاريرها: [docs/agent_demo/](docs/agent_demo/)
+
+## الخطط والتصميم
+
+- [الخطة الكبرى](docs/MASTER_PLAN_AR.md): الركائز السبع والمراحل.
+- [المِصهر (Fakkak Fusion)](docs/FUSION_AR.md): صهر Ghidra/angr/RetDec/rizin/Frida والبرهان هو الحَكَم.
+- [خطط مجنونة شبه مستحيلة](docs/MOONSHOTS_AR.md): الأفكار الطموحة وبذرة كل واحدة.
+
 ## النطاق القانوني
 
 فكّك معمول للبرامج اللي **إنت ولّدتها**، أو مفتوحة المصدر، أو عندك ترخيص بتحليلها. التحديات كلها بيولّدها المُخبّئ بنفسه.
@@ -130,5 +154,7 @@ python -m fakkak bench --seeker hybrid
 - A **curriculum** escalates difficulty as the Seeker wins; every episode is logged as ground-truth training data.
 
 v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** and **0% of loops and table lookups**, which is the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
+
+**Fakkak Agent v0** (`python -m fakkak agent BINARY "question"`, also an MCP server) answers Arabic questions about an ELF x86-64 binary with an Arabic report in which every claim carries its addresses and a replayable check, tiered smt_proven / test_proven / refuted / unverifiable (angr+z3 proofs, differential execution in Unicorn, counterexamples), plus behaviour-spec mining and a verified function memory. See [docs/AGENT.md](docs/AGENT.md).
 
 Runs on CPU, zero budget. MIT licensed. Roadmap: LLM Seeker, proof-carrying explanations, L*-based spec mining, collective verified function memory, a fine-tuned small RE model.
