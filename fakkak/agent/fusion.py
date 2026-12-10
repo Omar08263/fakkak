@@ -11,6 +11,8 @@ through `verify` (fakkak/agent/verify.py): differential execution in the Unicorn
 then a bounded angr+z3 equivalence proof when the function is loop/call-free.
 
 Selection: smt_proven > test_proven > unverifiable; a refuted candidate is never chosen.
+Final stage (phase 1b): if nothing is proven, refuted candidates are repaired from their
+counterexamples (fakkak/agent/repair.py); a repaired variant must itself be proven.
 Ties go to the backend order in BACKENDS, then to the shorter source.
 A backend that crashes, times out, or is missing just contributes no candidate.
 """
@@ -49,7 +51,10 @@ def select(cands: list) -> dict | None:
     for c in cands:
         if c.get("source") is None or c.get("tier") not in RANK:
             continue
-        pri = BACKENDS.index(c["backend"]) if c.get("backend") in BACKENDS else len(BACKENDS)
+        b = str(c.get("backend", "")).split("+")[0]
+        # repaired candidates rank after every unmodified backend output at the same tier
+        pri = (BACKENDS.index(b) if b in BACKENDS else len(BACKENDS)) + \
+            (len(BACKENDS) + 1 if "+repair" in str(c.get("backend", "")) else 0)
         key = (RANK[c["tier"]], -pri, -len(c["source"]))
         if key_best is None or key > key_best:
             best, key_best = c, key
@@ -209,11 +214,17 @@ def available_backends() -> list:
 
 # ---------------- fusion ----------------
 def fuse(binary: str, func: str | int, sig: str | None = None, backends: list | None = None,
-         n: int = 256, smt: bool = True, keep_raw: bool = False) -> dict:
+         n: int = 256, smt: bool = True, keep_raw: bool = False, repair: bool = True,
+         repair_seconds: float | None = None, llm_hook="default") -> dict:
     """Run every backend on one function, verify each candidate, return the proven best.
 
+    Final stage (`repair=True`): if no candidate is proven, refuted candidates go through
+    counterexample-driven repair (fakkak/agent/repair.py) in backend order; the first
+    variant that reaches smt_proven/test_proven is added as candidate "<backend>+repair"
+    with the mutation(s) that fixed it. Repair never yields a refuted/unverifiable result.
+
     Returns {function, addr, sig, best: candidate|None, tier, candidates: [{backend, tier,
-    reason_en, source?...}], table: {backend: tier}}."""
+    reason_en, source?...}], table: {backend: tier}, repair: {...}|None}."""
     from .verify import verify
     info = ElfInfo(binary)
     f = info.resolve(func)
@@ -244,6 +255,30 @@ def fuse(binary: str, func: str | int, sig: str | None = None, backends: list | 
             c.update(tier="unverifiable", reason_en=f"verify error: {type(e).__name__}: {str(e)[:300]}")
         cands.append(c)
     best = select(cands)
+    rep_info = None
+    if repair and (best is None or best["tier"] not in ("smt_proven", "test_proven")):
+        import time
+        from . import repair as rp
+        hook = rp.default_llm_hook if llm_hook == "default" else llm_hook
+        deadline = time.time() + (repair_seconds if repair_seconds is not None else rp.DEADLINE)
+        rep_info = {"attempts": []}
+        for c in cands:
+            if c["tier"] != "refuted" or not c.get("source") or time.time() > deadline:
+                continue
+            r = rp.repair(binary, f.addr, c["source"], sig, name, c.get("counterexample"), n=n, smt=smt,
+                          deadline=deadline, llm_hook=hook)
+            rep_info["attempts"].append({"backend": c["backend"], "ok": r.ok, "tier": r.tier,
+                                         "mutations": r.mutations, "tried": r.tried,
+                                         "full_verifies": r.full_verifies, "seconds": r.seconds,
+                                         "reason_en": r.reason_en})
+            if r.ok:
+                cands.append({"backend": f"{c['backend']}+repair", "source": r.source, "tier": r.tier,
+                              "repaired_from": c["backend"], "mutations": r.mutations,
+                              "reason_en": r.reason_en + " | repaired by " + "; ".join(r.mutations),
+                              "reason_ar": r.reason_ar})
+                rep_info.update(fixed_by=c["backend"], mutations=r.mutations, tier=r.tier)
+                break
+        best = select(cands) or best
     return {"function": f.name, "addr": hex(f.addr), "sig": sig, "best": best,
             "tier": best["tier"] if best else "none", "winner": best["backend"] if best else None,
-            "candidates": cands, "table": {c["backend"]: c["tier"] for c in cands}}
+            "candidates": cands, "table": {c["backend"]: c["tier"] for c in cands}, "repair": rep_info}

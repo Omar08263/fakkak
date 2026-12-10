@@ -5,7 +5,11 @@ hashing, branches, loops over integers and over buffers/strings) at -O0 and -O2,
 every function runs each backend alone and `fuse`, and counts how many functions each
 one gets PROVEN (smt_proven or test_proven) vs fusion.
 
-    python -m fakkak fusion-bench --out results/fusion_p1
+    python -m fakkak fusion-bench --out results/fusion_p1b            # with repair (default)
+    python -m fakkak fusion-bench --no-repair --out results/fusion_p1  # phase-1 behaviour
+
+Phase 1b adds counterexample-driven repair (fakkak/agent/repair.py) as fusion's final
+stage; the report shows fused-before-repair vs fused+repair and the fixing mutation.
 """
 from __future__ import annotations
 
@@ -65,17 +69,24 @@ def build(outdir: str) -> dict:
     return out
 
 
-def run(out_prefix: str = "results/fusion_p1", funcs=FUNCS, n: int = 256) -> dict:
-    from .fusion import available_backends, fuse
+def run(out_prefix: str = "results/fusion_p1b", funcs=FUNCS, n: int = 256, repair: bool = True) -> dict:
+    from .fusion import available_backends, fuse, select
     backends = available_backends()
     bins = build(tempfile.mkdtemp(prefix="fk_fusion_"))
     rows = []
     for opt, path in bins.items():
         for name, sig, kind in funcs:
             t = time.time()
-            r = fuse(path, name, sig=sig, backends=backends, n=n)
+            r = fuse(path, name, sig=sig, backends=backends, n=n, repair=repair)
+            pre = select([c for c in r["candidates"] if "+repair" not in c["backend"]])
+            rep = r.get("repair") or {}
             rows.append({"function": name, "opt": opt, "kind": kind, "sig": sig,
-                         "tiers": r["table"], "fused": r["tier"], "winner": r["winner"],
+                         "tiers": {b: t for b, t in r["table"].items() if "+repair" not in b},
+                         "fused_before_repair": pre["tier"] if pre else "none",
+                         "fused": r["tier"], "winner": r["winner"],
+                         "repair": ({"fixed": bool(rep.get("fixed_by")), "from": rep.get("fixed_by"),
+                                     "mutations": rep.get("mutations", []), "attempts": rep.get("attempts", [])}
+                                    if rep else None),
                          "notes": {c["backend"]: c.get("reason_en", "")[:200] for c in r["candidates"]},
                          "seconds": round(time.time() - t, 1)})
             print(f"{name:13s} {opt}  " + "  ".join(f"{b}={r['table'].get(b)}" for b in backends)
@@ -83,10 +94,14 @@ def run(out_prefix: str = "results/fusion_p1", funcs=FUNCS, n: int = 256) -> dic
     totals = {b: {"proven": sum(r["tiers"].get(b) in PROVEN for r in rows),
                   "smt_proven": sum(r["tiers"].get(b) == "smt_proven" for r in rows),
                   "refuted": sum(r["tiers"].get(b) == "refuted" for r in rows)} for b in backends}
+    totals["fused_before_repair"] = {"proven": sum(r["fused_before_repair"] in PROVEN for r in rows),
+                                     "smt_proven": sum(r["fused_before_repair"] == "smt_proven" for r in rows),
+                                     "refuted": 0}
     totals["fused"] = {"proven": sum(r["fused"] in PROVEN for r in rows),
                        "smt_proven": sum(r["fused"] == "smt_proven" for r in rows), "refuted": 0}
     best_single = max(backends, key=lambda b: totals[b]["proven"])
-    res = {"backends": backends, "n_cases": len(rows), "n_tests": n, "rows": rows, "totals": totals,
+    res = {"backends": backends, "repair": repair, "n_cases": len(rows), "n_tests": n, "rows": rows,
+           "totals": totals,
            "best_single": best_single,
            "fused_minus_best_single": totals["fused"]["proven"] - totals[best_single]["proven"]}
     if out_prefix:
@@ -104,37 +119,61 @@ SHORT = {"smt_proven": "SMT ✅", "test_proven": "test ✅", "refuted": "refuted
 
 def to_markdown(res: dict) -> str:
     bs = res["backends"]
-    L = ["# Fakkak Fusion phase 1 — each decompiler alone vs proof-selected fusion", "",
+    rep = res.get("repair", False)
+    title = ("# Fakkak Fusion phase 1b — counterexample-driven repair" if rep else
+             "# Fakkak Fusion phase 1 — each decompiler alone vs proof-selected fusion")
+    L = [title, "",
          f"{len(res['rows']) // len(OPTS)} self-written x86-64 functions × {len(OPTS)} opt levels "
          f"(gcc {', '.join(OPTS)}, -fno-inline) = {res['n_cases']} cases. Verifier: "
          f"`fakkak/agent/verify.py` ({res['n_tests']} differential inputs in Unicorn, then angr+z3 "
          "equivalence for loop/call-free functions). Proven = smt_proven or test_proven. "
-         "`—` = backend produced no code.", "",
-         "| Function | Opt | Kind | " + " | ".join(bs) + " | **Fused** (winner) |",
-         "|---|---|---|" + "---|" * len(bs) + "---|"]
+         "`—` = backend produced no code.", ""]
+    if rep:
+        L += ["Repair (`fakkak/agent/repair.py`, no LLM): when no candidate is proven, each refuted candidate's "
+              "C is mutated (signedness/width flips, comparison signedness, `<`↔`<=`, constant ±1; BFS, ≤200 "
+              "variants, ≤60 s/function), every known counterexample is replayed first, and a variant is "
+              "accepted only if `verify` proves it AND (for test-level proofs) it also passes a held-out run "
+              f"with a fresh seed and {4 * res['n_tests']} inputs.", ""]
+    hdr = "| Function | Opt | Kind | " + " | ".join(bs) + " | Fused (p1) |" + (" **Fused+repair** (winner) |" if rep else "")
+    L += [hdr, "|---|---|---|" + "---|" * len(bs) + "---|" + ("---|" if rep else "")]
     for r in res["rows"]:
-        L.append(f"| {r['function']} | {r['opt']} | {r['kind']} | "
-                 + " | ".join(SHORT.get(r["tiers"].get(b), r["tiers"].get(b) or "") for b in bs)
-                 + f" | **{SHORT.get(r['fused'], r['fused'])}** ({r['winner'] or '-'}) |")
+        pre = r.get("fused_before_repair", r["fused"])
+        line = (f"| {r['function']} | {r['opt']} | {r['kind']} | "
+                + " | ".join(SHORT.get(r["tiers"].get(b), r["tiers"].get(b) or "") for b in bs)
+                + f" | {SHORT.get(pre, pre)} |")
+        if rep:
+            line += f" **{SHORT.get(r['fused'], r['fused'])}** ({r['winner'] or '-'}) |"
+        L.append(line)
     t = res["totals"]
-    L += ["", "## Totals", "", "| | " + " | ".join(bs) + " | **Fused** |", "|---|" + "---|" * (len(bs) + 1),
-          f"| Proven (of {res['n_cases']}) | " + " | ".join(str(t[b]["proven"]) for b in bs)
-          + f" | **{t['fused']['proven']}** |",
-          "| of which SMT-proven | " + " | ".join(str(t[b]["smt_proven"]) for b in bs)
-          + f" | **{t['fused']['smt_proven']}** |",
-          "| Refuted (wrong code caught) | " + " | ".join(str(t[b]["refuted"]) for b in bs) + " | 0 |", "",
+    pre_t = t.get("fused_before_repair", t["fused"])
+    cols = bs + ["Fused (p1)"] + (["**Fused+repair**"] if rep else [])
+    vals = [t[b] for b in bs] + [pre_t] + ([t["fused"]] if rep else [])
+    L += ["", "## Totals", "", "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols),
+          f"| Proven (of {res['n_cases']}) | " + " | ".join(str(v["proven"]) for v in vals) + " |",
+          "| of which SMT-proven | " + " | ".join(str(v["smt_proven"]) for v in vals) + " |",
+          "| Refuted (wrong code caught) | " + " | ".join(str(v["refuted"]) for v in vals) + " |", "",
           f"Best single backend: **{res['best_single']}** ({t[res['best_single']]['proven']}/{res['n_cases']}). "
-          f"Fusion: **{t['fused']['proven']}/{res['n_cases']}** "
-          f"(+{res['fused_minus_best_single']} over the best single tool).", ""]
+          f"Fusion before repair: **{pre_t['proven']}/{res['n_cases']}**"
+          + (f"; with repair: **{t['fused']['proven']}/{res['n_cases']}**." if rep else "."), ""]
+    if rep:
+        L += ["## Repair attempts", "", "| Function | Opt | Result | Repaired from | Mutation(s) | Variants tried / full verifies | Seconds |",
+              "|---|---|---|---|---|---|---|"]
+        for r in res["rows"]:
+            for a in (r.get("repair") or {}).get("attempts", []):
+                L.append(f"| {r['function']} | {r['opt']} | {'fixed ✅ ' + SHORT.get(a['tier'], a['tier']) if a['ok'] else 'not fixed'} "
+                         f"| {a['backend']} | {'; '.join(a['mutations']) or '—'} | {a['tried']} / {a['full_verifies']} | {a['seconds']} |")
+        L.append("")
     return "\n".join(L)
 
 
 def main(argv=None) -> int:
     import argparse
     p = argparse.ArgumentParser(prog="fakkak fusion-bench")
-    p.add_argument("--out", default="results/fusion_p1")
+    p.add_argument("--out", default=None, help="default results/fusion_p1b (results/fusion_p1 with --no-repair)")
+    p.add_argument("--no-repair", action="store_true", help="phase-1 behaviour: no counterexample repair")
     p.add_argument("--n", type=int, default=256, help="differential inputs per candidate")
     a = p.parse_args(argv)
-    res = run(a.out, n=a.n)
+    out = a.out or ("results/fusion_p1" if a.no_repair else "results/fusion_p1b")
+    res = run(out, n=a.n, repair=not a.no_repair)
     print(to_markdown(res))
     return 0

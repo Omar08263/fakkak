@@ -1,0 +1,608 @@
+{
+  "backends": [
+    "lifter",
+    "angr",
+    "retdec"
+  ],
+  "repair": true,
+  "n_cases": 24,
+  "n_tests": 256,
+  "rows": [
+    {
+      "function": "mix",
+      "opt": "-O0",
+      "kind": "arith",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.5
+    },
+    {
+      "function": "clamp",
+      "opt": "-O0",
+      "kind": "clamp",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.3
+    },
+    {
+      "function": "min3",
+      "opt": "-O0",
+      "kind": "min/max",
+      "sig": "u64:u64,u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 5.1
+    },
+    {
+      "function": "absdiff",
+      "opt": "-O0",
+      "kind": "branch",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.5
+    },
+    {
+      "function": "fmix",
+      "opt": "-O0",
+      "kind": "hash",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.6
+    },
+    {
+      "function": "sign3",
+      "opt": "-O0",
+      "kind": "branch",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "sign3(18446744073709551615 (= -1)): original=18446744073709551615 recovered=1"
+      },
+      "seconds": 3.6
+    },
+    {
+      "function": "bucket",
+      "opt": "-O0",
+      "kind": "branch",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "SMT counterexample (4194304,)"
+      },
+      "seconds": 5.0
+    },
+    {
+      "function": "popcnt",
+      "opt": "-O0",
+      "kind": "loop",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "test_proven"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: loop (back-edge) not supported",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 3.6
+    },
+    {
+      "function": "gcd",
+      "opt": "-O0",
+      "kind": "loop",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: loop (back-edge) not supported",
+        "angr": "256/256 differential tests agree",
+        "retdec": "gcd(17, 18446744073709551610 (= -6)): original=1 recovered=5"
+      },
+      "seconds": 2.7
+    },
+    {
+      "function": "checksum",
+      "opt": "-O0",
+      "kind": "checksum/loop+ptr",
+      "sig": "u32:buf,len",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "refuted",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "none",
+      "fused": "test_proven",
+      "winner": "angr+repair",
+      "repair": {
+        "fixed": true,
+        "from": "angr",
+        "mutations": [
+          "sign_all: all 2x `char` -> `unsigned char`"
+        ],
+        "attempts": [
+          {
+            "backend": "angr",
+            "ok": true,
+            "tier": "test_proven",
+            "mutations": [
+              "sign_all: all 2x `char` -> `unsigned char`"
+            ],
+            "tried": 2,
+            "full_verifies": 1,
+            "seconds": 5.6,
+            "reason_en": "256/256 differential tests agree; held-out 1024/1024 differential tests agree"
+          }
+        ]
+      },
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "checksum(bytes.fromhex('da5eee3145906f295f1fdf6e428fa02c9c8d2f5abcf5bb1787fabc6995812a2534b81330d657')): original=2589776878 recovered=2469216238",
+        "retdec": "checksum(bytes.fromhex('da5eee3145906f295f1fdf6e428fa02c9c8d2f5abcf5bb1787fabc6995812a2534b81330d657')): original=2589776878 recovered=2469216238",
+        "angr+repair": "256/256 differential tests agree; held-out 1024/1024 differential tests agree | repaired by sign_all: all 2x `char` -> `unsigned char`"
+      },
+      "seconds": 7.1
+    },
+    {
+      "function": "fnv1a",
+      "opt": "-O0",
+      "kind": "hash/loop+ptr",
+      "sig": "u32:str",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "test_proven"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 3.7
+    },
+    {
+      "function": "count_digits",
+      "opt": "-O0",
+      "kind": "loop+ptr",
+      "sig": "u32:str",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "256/256 differential tests agree",
+        "retdec": "count_digits('Loy+TkLfT'): original=0 recovered=1"
+      },
+      "seconds": 2.6
+    },
+    {
+      "function": "mix",
+      "opt": "-O2",
+      "kind": "arith",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.6
+    },
+    {
+      "function": "clamp",
+      "opt": "-O2",
+      "kind": "clamp",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.7
+    },
+    {
+      "function": "min3",
+      "opt": "-O2",
+      "kind": "min/max",
+      "sig": "u64:u64,u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.8
+    },
+    {
+      "function": "absdiff",
+      "opt": "-O2",
+      "kind": "branch",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.5
+    },
+    {
+      "function": "fmix",
+      "opt": "-O2",
+      "kind": "hash",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "smt_proven"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 4.6
+    },
+    {
+      "function": "sign3",
+      "opt": "-O2",
+      "kind": "branch",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "refuted",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "sign3(18446744073709551615 (= -1)): original=18446744073709551615 recovered=4294967295",
+        "retdec": "sign3(18446744073709551615 (= -1)): original=18446744073709551615 recovered=1"
+      },
+      "seconds": 2.5
+    },
+    {
+      "function": "bucket",
+      "opt": "-O2",
+      "kind": "branch",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "smt_proven",
+        "angr": "smt_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "smt_proven",
+      "fused": "smt_proven",
+      "winner": "lifter",
+      "repair": null,
+      "notes": {
+        "lifter": "256/256 differential tests agree",
+        "angr": "256/256 differential tests agree",
+        "retdec": "SMT counterexample (16384,)"
+      },
+      "seconds": 5.0
+    },
+    {
+      "function": "popcnt",
+      "opt": "-O2",
+      "kind": "loop",
+      "sig": "u64:u64",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "test_proven"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: loop (back-edge) not supported",
+        "angr": "256/256 differential tests agree",
+        "retdec": "256/256 differential tests agree"
+      },
+      "seconds": 3.5
+    },
+    {
+      "function": "gcd",
+      "opt": "-O2",
+      "kind": "loop",
+      "sig": "u64:u64,u64",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: loop (back-edge) not supported",
+        "angr": "256/256 differential tests agree",
+        "retdec": "gcd(17, 18446744073709551610 (= -6)): original=1 recovered=18446744073709551615"
+      },
+      "seconds": 2.4
+    },
+    {
+      "function": "checksum",
+      "opt": "-O2",
+      "kind": "checksum/loop+ptr",
+      "sig": "u32:buf,len",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "refuted",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "none",
+      "fused": "test_proven",
+      "winner": "angr+repair",
+      "repair": {
+        "fixed": true,
+        "from": "angr",
+        "mutations": [
+          "sign_all: all 2x `char` -> `unsigned char`"
+        ],
+        "attempts": [
+          {
+            "backend": "angr",
+            "ok": true,
+            "tier": "test_proven",
+            "mutations": [
+              "sign_all: all 2x `char` -> `unsigned char`"
+            ],
+            "tried": 2,
+            "full_verifies": 1,
+            "seconds": 5.7,
+            "reason_en": "256/256 differential tests agree; held-out 1024/1024 differential tests agree"
+          }
+        ]
+      },
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "checksum(bytes.fromhex('da5eee3145906f295f1fdf6e428fa02c9c8d2f5abcf5bb1787fabc6995812a2534b81330d657')): original=2589776878 recovered=2469216238",
+        "retdec": "checksum(bytes.fromhex('da5eee3145906f295f1fdf6e428fa02c9c8d2f5abcf5bb1787fabc6995812a2534b81330d657')): original=2589776878 recovered=2469216238",
+        "angr+repair": "256/256 differential tests agree; held-out 1024/1024 differential tests agree | repaired by sign_all: all 2x `char` -> `unsigned char`"
+      },
+      "seconds": 7.2
+    },
+    {
+      "function": "fnv1a",
+      "opt": "-O2",
+      "kind": "hash/loop+ptr",
+      "sig": "u32:str",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "test_proven",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "test_proven",
+      "fused": "test_proven",
+      "winner": "angr",
+      "repair": null,
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "256/256 differential tests agree",
+        "retdec": "fnv1a('Loy+TkLfT'): original=2889989261 recovered=2166136261"
+      },
+      "seconds": 2.5
+    },
+    {
+      "function": "count_digits",
+      "opt": "-O2",
+      "kind": "loop+ptr",
+      "sig": "u32:str",
+      "tiers": {
+        "lifter": "no_output",
+        "angr": "refuted",
+        "retdec": "refuted"
+      },
+      "fused_before_repair": "none",
+      "fused": "test_proven",
+      "winner": "angr+repair",
+      "repair": {
+        "fixed": true,
+        "from": "angr",
+        "mutations": [
+          "cmp_sign: `v1 - 48 < 10` compared as unsigned int"
+        ],
+        "attempts": [
+          {
+            "backend": "angr",
+            "ok": true,
+            "tier": "test_proven",
+            "mutations": [
+              "cmp_sign: `v1 - 48 < 10` compared as unsigned int"
+            ],
+            "tried": 8,
+            "full_verifies": 1,
+            "seconds": 6.0,
+            "reason_en": "256/256 differential tests agree; held-out 1024/1024 differential tests agree"
+          }
+        ]
+      },
+      "notes": {
+        "lifter": "lifter: pointer parameters are not supported by the symbolic lifter",
+        "angr": "count_digits('Loy+TkLfT'): original=0 recovered=1",
+        "retdec": "count_digits(';*3$\"'): original=1 recovered=0",
+        "angr+repair": "256/256 differential tests agree; held-out 1024/1024 differential tests agree | repaired by cmp_sign: `v1 - 48 < 10` compared as unsigned int"
+      },
+      "seconds": 7.5
+    }
+  ],
+  "totals": {
+    "lifter": {
+      "proven": 14,
+      "smt_proven": 14,
+      "refuted": 0
+    },
+    "angr": {
+      "proven": 20,
+      "smt_proven": 13,
+      "refuted": 4
+    },
+    "retdec": {
+      "proven": 13,
+      "smt_proven": 10,
+      "refuted": 11
+    },
+    "fused_before_repair": {
+      "proven": 21,
+      "smt_proven": 14,
+      "refuted": 0
+    },
+    "fused": {
+      "proven": 24,
+      "smt_proven": 14,
+      "refuted": 0
+    }
+  },
+  "best_single": "angr",
+  "fused_minus_best_single": 4
+}

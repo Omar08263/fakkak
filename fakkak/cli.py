@@ -111,8 +111,8 @@ def main(argv=None):
     f.add_argument("--levels", default=None, help="comma-separated level indices, e.g. 2,4,5")
     sub.add_parser("agent", help="Fakkak Agent: binary + Arabic question -> verified Arabic report "
                                  "(fakkak agent BINARY \"سؤال\"; or a single tool: call/verify/disasm/...)")
-    sub.add_parser("fusion-bench", help="Fakkak Fusion phase 1: each decompiler alone vs proof-selected "
-                                        "fusion (fakkak fusion-bench --out results/fusion_p1)")
+    sub.add_parser("fusion-bench", help="Fakkak Fusion: each decompiler alone vs proof-selected fusion "
+                                        "+ counterexample repair (fakkak fusion-bench [--no-repair] --out results/fusion_p1b)")
     args = p.parse_args(argv)
     if args.cmd == "factory":
         from .factory import build
