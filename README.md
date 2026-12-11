@@ -41,14 +41,14 @@
 | 3 | branch | -O0/-O1/-O2 | yes | 25 | 25 | 100% | 1.53x |
 | 4 | loop | -O1/-O2 | yes | 25 | 0 | 0% | - |
 | 5 | obfuscated | -O0..-O3 | yes | 25 | 25 | 100% | 0.96x |
-| 6 | table | -O1/-O2 | yes | 25 | 0 | 0% | - |
-| **all** | | | | 175 | 125 | 71% | |
+| 6 | table | -O1/-O2 | yes | 25 | 25 | 100% | 6.04x |
+| **all** | | | | 175 | 150 | 86% | |
 
 <div dir="rtl">
 
 **القراءة:**
 - الكود المستقيم والتفرّعات اتحلّت كلها، حتى مع `-O3` وبدون رموز.
-- **الحلقات والذاكرة الرمزية هي الحدود الحالية (0%)**، وده بالظبط المكان اللي المُفكّك بالنموذج اللغوي لازم يدخل فيه.
+- **جداول البحث في `.rodata` اتحلّت بالكامل (0% ← 100%)** بفضل دورة «فكّك يتطوّر» (11 ديسمبر 2026): الـlifter بيستخرج الجدول نفسه كمصفوفة C. **الحلقات لسه الحد الحالي (0%)**، وده المكان اللي المُفكّك بالنموذج اللغوي لازم يدخل فيه.
 - التمويه (MBA) ما وقفش المُفكّك من ناحية الصحة، لأن الرفع الرمزي بيحافظ على المعنى حرفياً. يعني **الصحة لوحدها مقياس ناقص**: عشان كده بنقيس كمان "التضخّم" (bloat = حجم الكود المسترجع ÷ حجم الأصلي). الهدف الجاي: كود صحيح **ومقروء**.
 - في حلقة اللعب الذاتي (30 جولة) المُخبّئ صعّد من المستوى 0 لـ 4 في 12 جولة، وبعدها المُفكّك وقف عند الحلقات.
 
@@ -163,7 +163,7 @@ python -m fakkak agent mcp                               # نفس الأدوات
 - A **Judge** compiles the recovered C and runs **differential tests** (edge cases + random 64-bit inputs) against the original. Win = all outputs match.
 - A **curriculum** escalates difficulty as the Seeker wins; every episode is logged as ground-truth training data.
 
-v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** and **0% of loops and table lookups**, which is the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
+v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** **100% of .rodata table lookups** (added by the Fakkak Evolve loop, Dec 11 2026: the lifter dumps the table as a C array), and **0% of loops**, which is the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
 
 **Fakkak Agent v0** (`python -m fakkak agent BINARY "question"`, also an MCP server) answers Arabic questions about an ELF x86-64 binary with an Arabic report in which every claim carries its addresses and a replayable check, tiered smt_proven / test_proven / refuted / unverifiable (angr+z3 proofs, differential execution in Unicorn, counterexamples), plus behaviour-spec mining and a verified function memory. See [docs/AGENT.md](docs/AGENT.md).
 

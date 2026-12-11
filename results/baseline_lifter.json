@@ -77,10 +77,10 @@
     "opts": "-O1/-O2",
     "strip": true,
     "n": 25,
-    "wins": 0,
-    "win_rate": 0.0,
-    "mean_test_pass": 0.0,
-    "gave_up": 25,
-    "median_bloat": null
+    "wins": 25,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
+    "median_bloat": 6.04
   }
 ]

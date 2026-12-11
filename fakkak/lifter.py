@@ -6,7 +6,8 @@ temporary per computed value, so the output stays linear in size.
 
 What it handles: integer ALU ops, lea, shifts, mul/div (incl. the multiply-high
 trick gcc uses for division by constants), cmov/setcc, stack slots at -O0,
-constant loads from .rodata, forward branches (emitted as if/else).
+constant loads from .rodata, table lookups (constant .rodata base + symbolic index,
+recovered as a C byte array), forward branches (emitted as if/else).
 What it does NOT handle (and says so): loops (back-edges), calls, pointer
 dereferences of symbolic values, SIMD. Those are exactly the levels where the
 Hider beats it and the LLM Seeker has to take over.
@@ -80,6 +81,9 @@ class Lifter:
         self.steps = 0
         self.ntemp = 0
         self.cache = {}
+        self.tables = {}
+        self.globals = []
+        self._out, self._ind = [], "    "
 
     # ---------------- helpers ----------------
     def insn_at(self, addr):
@@ -135,16 +139,54 @@ class Lifter:
                 raise LiftError("indexed stack access")
             return ("stack", bval.off + disp)
         terms = []
+        cpart = disp
         if bval is not None:
-            terms.append(bval.s)
+            if bval.const is not None:
+                cpart += bval.const
+            else:
+                terms.append(bval.s)
         if ival is not None:
             if isinstance(ival, SP):
                 raise LiftError("sp as index")
-            terms.append(f"{ival.s} * {m.scale}ULL" if m.scale != 1 else ival.s)
-        e = E(" + ".join(terms)) if terms else E.c(0)
-        if disp:
-            e = E(f"({e.s} + 0x{disp & M64:x}ULL)")
+            if ival.const is not None:
+                cpart += ival.const * m.scale
+            else:
+                terms.append(f"{ival.s} * {m.scale}ULL" if m.scale != 1 else ival.s)
+        if not terms:
+            return ("abs", cpart & M64)
+        sym = E("(" + " + ".join(terms) + ")")
+        if self._data_section(cpart & M64) is not None:
+            # constant base inside a data section + symbolic offset: a table lookup
+            return ("table", (cpart & M64, sym))
+        e = E(f"({sym.s} + 0x{cpart & M64:x}ULL)") if cpart else sym
         return ("sym", E(f"({e.s})"))
+
+    def _data_section(self, addr):
+        """(start, end) of the read-only/data section holding addr, if any."""
+        for sec in self.bin.elf.iter_sections():
+            name = sec.name
+            if name not in (".rodata", ".data", ".data.rel.ro") or sec["sh_type"] == "SHT_NOBITS":
+                continue
+            lo = sec["sh_addr"]
+            if lo <= addr < lo + sec["sh_size"]:
+                return lo, lo + sec["sh_size"]
+        return None
+
+    def table_read(self, base, off: E, size, out, ind) -> E:
+        """Recover a lookup table: dump the section bytes from `base` to the section's end
+        as a C array and index it with the symbolic offset."""
+        if base not in self.tables:
+            lo, hi = self._data_section(base)
+            raw = self.bin._bytes_at(base, min(hi - base, 4096))
+            name = f"D{len(self.tables)}"
+            self.tables[base] = name
+            self.globals.append(f"static const unsigned char {name}[{len(raw) + 8}] = {{"
+                                + ", ".join(str(x) for x in raw) + "};")
+        name = self.tables[base]
+        self.ntemp += 1
+        t = f"t{self.ntemp}"
+        out.append(f"{ind}uint64_t {t} = 0; __builtin_memcpy(&{t}, {name} + ({off.s}), {size});")
+        return E(t)
 
     def get_reg(self, name, st):
         base, size = REGS[name]
@@ -171,8 +213,13 @@ class Lifter:
                 v, s = st.mem[a]
                 return v if isinstance(v, SP) else self.mask(v, min(size, s))
             if kind == "abs":
-                raw = self.bin._bytes_at(a, size)
+                try:
+                    raw = self.bin._bytes_at(a, size)
+                except ValueError as ex:
+                    raise LiftError(str(ex))
                 return E.c(int.from_bytes(raw[:size], "little"))
+            if kind == "table":
+                return self.table_read(a[0], a[1], size, self._out, self._ind)
             raise LiftError("load through symbolic pointer")
         raise LiftError("bad operand")
 
@@ -271,6 +318,7 @@ class Lifter:
 
     def step(self, ins, st, out, ind):
         mn, ops = ins.mnemonic, ins.operands
+        self._out, self._ind = out, ind
         R = lambda i, size=None: self.read(ins, ops[i], st, size)
         W = lambda v, i=0: self.write(ins, ops[i], st, v, out, ind)
         s = ops[0].size if ops else 8
@@ -287,6 +335,8 @@ class Lifter:
                 W(SP(a)); return
             if kind == "abs":
                 W(E.c(a)); return
+            if kind == "table":
+                a = E(f"({a[1].s} + 0x{a[0]:x}ULL)")
             W(self.mask(a, s)); return
         if mn == "push":
             v = R(0, 8)
@@ -400,7 +450,8 @@ class Lifter:
         self.run(func.addr, st, body, "    ")
         if not body[-1].startswith("    return"):
             body.append("    return 0; /* unreachable */")
-        return ("uint64_t target(uint64_t a, uint64_t b) {\n" + "\n".join(body) + "\n}")
+        pre = "".join(g + "\n" for g in self.globals)
+        return (pre + "uint64_t target(uint64_t a, uint64_t b) {\n" + "\n".join(body) + "\n}")
 
 
 def lift_binary(path: str) -> str:
