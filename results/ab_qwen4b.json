@@ -1,0 +1,73 @@
+{
+ "experiment": "A/B: Qwen3.5-4B fresh QLoRA vs v2 (Qwen2.5-Coder-1.5B, P2 r1)",
+ "model": "Qwen/Qwen3.5-4B (4-bit NF4) + fakkak QLoRA r16 (fresh)",
+ "hardware": "Kaggle T4 (one GPU used), Save & Run All, Version 2, 6 h 02 min wall time (started 2026-12-10 15:45 EET)",
+ "notebook": "https://www.kaggle.com/code/omw90op/fakkak-ab-qwen4b",
+ "notebook_outputs": [
+  "ab_results.json",
+  "ab_eval_outputs.jsonl",
+  "ab_plan.json",
+  "out_ab/fakkak-lora-qwen35-4b (4B adapter)"
+ ],
+ "input_datasets": [
+  "omw90op/fakkak-p2-r1 (eval_core.py, eval140.jsonl)",
+  "omw90op/fakkak-v1-ckpt280 (train.jsonl, v1 data)",
+  "omw90op/fakkak-p2-selfplay-r1 output (selfplay_solved.jsonl, 641 rows)"
+ ],
+ "training": {
+  "rows": 10359,
+  "steps": 648,
+  "epochs": 1,
+  "final_loss": 0.2526,
+  "lr": 0.0001,
+  "batch": "1 x 16 (grad accum)",
+  "max_len": 1024,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "data": "data v1 train + 641 self-play solutions from P2 r1"
+ },
+ "eval": {
+  "set": "eval140 (same 140 held-out problems as v0/v1/v2, 20 per level)",
+  "runtime": "HF transformers GPU, greedy, max_new_tokens 512 (same settings as P2 notebook)",
+  "judge": "native gcc functional equivalence, 128 random + 4 edge inputs (notebooks/eval_core.py)",
+  "qwen35_4b": {
+   "total": 76,
+   "n": 140,
+   "per_level": {
+    "L0": 14,
+    "L1": 16,
+    "L2": 6,
+    "L3": 10,
+    "L4": 9,
+    "L5": 6,
+    "L6": 15
+   }
+  },
+  "v2_1p5b_gpu": {
+   "total": 57,
+   "n": 140,
+   "per_level": {
+    "L0": 11,
+    "L1": 13,
+    "L2": 6,
+    "L3": 6,
+    "L4": 8,
+    "L5": 3,
+    "L6": 10
+   }
+  },
+  "delta_per_level": {
+   "L0": 3,
+   "L1": 3,
+   "L2": 0,
+   "L3": 4,
+   "L4": 1,
+   "L5": 3,
+   "L6": 5
+  },
+  "delta_total": 19,
+  "levels_down": 0
+ },
+ "decision": "Qwen3.5-4B + this adapter is the new baseline; P2 round 2 self-play runs on it.",
+ "code": "notebooks/fakkak_ab_qwen4b_kaggle.ipynb"
+}

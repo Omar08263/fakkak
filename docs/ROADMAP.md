@@ -9,9 +9,9 @@
 - [x] Bench + baseline table, pytest suite, GitHub Actions CI
 
 ## v0.1 (next)
-- [x] Private GitHub repo (Omar08263/fakkak); go public after table numbers
+- [x] GitHub repo Omar08263/fakkak; public since 2026-12-11 (after the L6 table numbers)
 - [x] hybrid + gemini-3.5-flash: loops 0% -> 90%, overall 71% -> 84%
-- [ ] Re-run level 6 (tables) after free-tier quota resets, now with .rodata dump + backoff
+- [x] Level 6 (tables): solved by the lifter itself in Evolve cycle 1 (.rodata tables recovered as C arrays, L6 0% -> 100%; docs/EVOLVE_LOG.md)
 - [ ] Lifter: natural loops -> `while` recovery; symbolic table loads -> array recovery
 - [ ] Readability: expression simplifier (fold masks, recognise MBA identities) to cut bloat
 - [ ] Curriculum: occasional frontier probes so a stuck Seeker still sees higher levels
@@ -40,5 +40,5 @@
 - [x] QLoRA v0: Qwen2.5-Coder-1.5B, 1 epoch on data/v0 (Colab free T4): 3/140 -> 33/140 functional equivalence (results/qlora_v0.md)
 - [x] QLoRA v1: 10.1k pairs (more L4/L5), continued from v0, Kaggle free T4: 33/140 -> 44/140 (L4 2->6, L5 0->1, L6 8->10; results/qlora_v1.md)
 - [x] P2 round 1: self-play expert iteration on Kaggle T4 (v1 solved 641/1,992 fresh problems, judge kept only verified, failures hard-mined, 4,663 examples / 292 steps): GPU eval v1 40/140 -> v2 57/140, up on every level (results/selfplay_r1.md)
-- [ ] Next: A/B a 4B base (Qwen3.5-4B, fresh QLoRA on v1 data + 641 self-play solutions) vs v2 57/140 on the same eval140 + judge (notebooks/fakkak_ab_qwen4b_kaggle.ipynb)
-- [ ] Then: P2 round 2 self-play from the winner of the A/B
+- [x] A/B: Qwen3.5-4B, fresh QLoRA r16 on v1 data + 641 self-play solutions (10,359 rows, 648 steps, Kaggle T4, 6 h 02 min): 76/140 vs v2 (1.5B) 57/140 on the same eval140 + judge, +19, no level down (results/ab_qwen4b.md). The 4B model is the new baseline.
+- [ ] Next: P2 round 2 self-play on the Qwen3.5-4B model
