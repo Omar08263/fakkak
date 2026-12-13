@@ -447,7 +447,13 @@ class Lifter:
             st.regs[r] = E.c(0)
         st.mem[0] = (E.c(0xDEAD0000), 8)  # return address
         body = []
-        self.run(func.addr, st, body, "    ")
+        try:
+            self.run(func.addr, st, body, "    ")
+        except LiftError as e:
+            if "loop" not in str(e):
+                raise
+            from .looplift import lift_loops
+            return lift_loops(func)
         if not body[-1].startswith("    return"):
             body.append("    return 0; /* unreachable */")
         pre = "".join(g + "\n" for g in self.globals)
