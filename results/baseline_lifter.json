@@ -53,10 +53,10 @@
     "opts": "-O1/-O2",
     "strip": true,
     "n": 25,
-    "wins": 24,
-    "win_rate": 0.96,
-    "mean_test_pass": 0.96,
-    "gave_up": 1,
+    "wins": 25,
+    "win_rate": 1.0,
+    "mean_test_pass": 1.0,
+    "gave_up": 0,
     "median_bloat": 13.46
   },
   {

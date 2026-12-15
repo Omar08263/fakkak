@@ -124,6 +124,8 @@ class Binary:
             out.append(ins)
             if ins.mnemonic.startswith("j") and ins.operands and ins.operands[0].type == X86_OP_IMM:
                 pending_max = max(pending_max, ins.operands[0].imm)
-            if ins.mnemonic == "ret" and ins.address >= pending_max:
-                break
+            if ins.address >= pending_max and (ins.mnemonic == "ret" or (
+                    ins.mnemonic == "jmp" and ins.operands
+                    and ins.operands[0].type == X86_OP_IMM)):
+                break   # block end with no forward jump pending (also a trailing backward jmp)
         return Func(start, out)
