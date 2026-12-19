@@ -5,12 +5,17 @@ import json
 import os
 
 from .arena import Arena
-from .levels import LEVELS
+from .levels import LEVELS, SUITES
 
 
-def run_bench(seeker, per_level: int = 10, seed: int = 0, outdir: str = "runs/bench") -> list:
+def run_bench(seeker, per_level: int = 10, seed: int = 0, outdir: str = "runs/bench",
+              levels=None) -> list:
+    """levels: iterable of level indices; default is the frozen classic suite (L0-L6), so the
+    original numbers stay comparable. Each level's seed is seed*1000+index, independent of the set."""
     rows = []
-    for L in LEVELS:
+    levels = SUITES["classic"] if levels is None else tuple(levels)
+    os.makedirs(outdir, exist_ok=True)
+    for L in (LEVELS[i] for i in levels):
         a = Arena(seeker, seed=seed * 1000 + L.index, outdir=os.path.join(outdir, f"L{L.index}"))
         recs = [a.episode(L.index) for _ in range(per_level)]
         wins = sum(r["win"] for r in recs)

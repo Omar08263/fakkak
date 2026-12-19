@@ -1,0 +1,127 @@
+{
+  "suite": "FakkakBench-Hard",
+  "levels": "7-12",
+  "per_level": 15,
+  "seed": 777,
+  "seeker": "lifter",
+  "date": "2026-12-20",
+  "command": "python3 -m fakkak bench --levels 7-12 --per-level 15 --seed 777 --out runs/evolve-hard-base",
+  "rows": [
+    {
+      "level": 7,
+      "name": "switch",
+      "opts": "-O0/-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 0,
+      "win_rate": 0.0,
+      "mean_test_pass": 0.0,
+      "gave_up": 15,
+      "median_bloat": null,
+      "blockers": {
+        "gave up: indirect jump": 15
+      },
+      "description": "dense switch compiled to an indirect jump table"
+    },
+    {
+      "level": 8,
+      "name": "nested",
+      "opts": "-O0/-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 0,
+      "win_rate": 0.0,
+      "mean_test_pass": 0.0,
+      "gave_up": 15,
+      "median_bloat": null,
+      "blockers": {
+        "gave up: indexed stack access": 12,
+        "gave up: unsupported instruction: movq": 2,
+        "gave up: unsupported instruction: pxor": 1
+      },
+      "description": "nested loops over a stack array"
+    },
+    {
+      "level": 9,
+      "name": "recursion",
+      "opts": "-O0/-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 0,
+      "win_rate": 0.0,
+      "mean_test_pass": 0.0,
+      "gave_up": 15,
+      "median_bloat": null,
+      "blockers": {
+        "gave up: calls not supported": 15
+      },
+      "description": "recursive helper (fib-like / gcd / ackermann-lite / fast power / digit sum)"
+    },
+    {
+      "level": 10,
+      "name": "struct",
+      "opts": "-O0/-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 0,
+      "win_rate": 0.0,
+      "mean_test_pass": 0.0,
+      "gave_up": 15,
+      "median_bloat": null,
+      "blockers": {
+        "gave up: store not supported": 8,
+        "gave up: indexed stack access": 4,
+        "gave up: unsupported instruction: shld": 2,
+        "gave up: unsupported instruction: movq": 1
+      },
+      "description": "struct built on the stack, passed by pointer to a non-inlined helper that reads and writes it"
+    },
+    {
+      "level": 11,
+      "name": "signed",
+      "opts": "-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 1,
+      "win_rate": 0.067,
+      "mean_test_pass": 0.067,
+      "gave_up": 14,
+      "median_bloat": 1.57,
+      "blockers": {
+        "gave up: unsupported instruction: idiv": 6,
+        "gave up: unsupported instruction: shrd": 4,
+        "gave up: unsupported instruction: bts": 3,
+        "gave up: unsupported instruction: sbb": 1,
+        "solved": 1
+      },
+      "description": "mixed signed/unsigned 64-bit arithmetic, arithmetic shifts, magic-number division"
+    },
+    {
+      "level": 12,
+      "name": "flattened",
+      "opts": "-O0/-O1/-O2/-O3",
+      "strip": true,
+      "n": 15,
+      "wins": 0,
+      "win_rate": 0.0,
+      "mean_test_pass": 0.0,
+      "gave_up": 15,
+      "median_bloat": null,
+      "blockers": {
+        "gave up: indirect jump": 15
+      },
+      "description": "control-flow flattening: state-machine dispatcher over a branch+loop function"
+    }
+  ],
+  "total_wins": 1,
+  "total": 90,
+  "official_seed0_hard": "1/90 (python3 -m fakkak bench --suite hard --per-level 15 --seed 0)",
+  "classic_seed777": "105/105 (unchanged; L0-L6 programs byte-identical to before)",
+  "ground_truth_check": "all 90 hidden sources judged equivalent to their own binaries (256 tests each); all 90 binaries carry the level's feature",
+  "baseline_runtime_seconds": {
+    "pytest": 43,
+    "classic_bench": 13,
+    "hard_bench": 5,
+    "total": 61
+  }
+}

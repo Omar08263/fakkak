@@ -103,6 +103,10 @@ def main(argv=None):
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--seeker", default="lifter", choices=["lifter", "llm", "hybrid"])
     b.add_argument("--out", default="runs/bench")
+    b.add_argument("--levels", default=None,
+                   help="level set: '7-12', '0,3,8-9' (default: classic suite 0-6)")
+    b.add_argument("--suite", default=None, choices=["classic", "hard", "all"],
+                   help="named level set: classic=0-6 (default), hard=7-12 (FakkakBench-Hard), all=0-12")
     f = sub.add_parser("factory", help="generate verified (asm -> C) training pairs")
     f.add_argument("--per-level", type=int, default=200)
     f.add_argument("--seed", type=int, default=1000)
@@ -125,7 +129,11 @@ def main(argv=None):
         print(f"\nwins: {sum(r['win'] for r in recs)}/{len(recs)}  max level reached: "
               f"{max(r['level'] for r in recs)}  dataset: {args.out}/episodes.jsonl")
     elif args.cmd == "bench":
-        rows = run_bench(seeker, args.per_level, args.seed, args.out)
+        from .levels import parse_levels
+        if args.levels and args.suite:
+            p.error("use --levels or --suite, not both")
+        rows = run_bench(seeker, args.per_level, args.seed, args.out,
+                         levels=parse_levels(args.levels or args.suite))
         print(to_markdown(rows, args.seeker))
 
 

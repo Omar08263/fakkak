@@ -22,7 +22,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from .hider import Hider
 from .judge import Judge
-from .levels import LEVELS, get_level
+from .levels import LEVELS, SUITES, get_level
 from .seeker import PROMPT, SIG, seeker_view
 
 SYSTEM = "You are Fakkak, an expert reverse engineer. You recover exact C source from x86-64 binaries."
@@ -59,7 +59,7 @@ def _one(args):
 
 def build(per_level: int, out: str, seed0: int = 1000, test_frac: float = 0.1,
           workers: int | None = None, levels=None) -> dict:
-    levels = levels if levels is not None else [lv.index for lv in LEVELS]
+    levels = levels if levels is not None else list(SUITES["classic"])
     jobs = [(li, seed0 + li * 1_000_000 + k) for li in levels for k in range(per_level)]
     t0 = time.time()
     seen, samples = set(), []

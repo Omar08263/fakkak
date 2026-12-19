@@ -51,6 +51,7 @@
 - **جداول البحث في `.rodata` اتحلّت بالكامل (0% ← 100%)** بفضل دورة «فكّك يتطوّر» (11 ديسمبر 2026): الـlifter بيستخرج الجدول نفسه كمصفوفة C. **الحلقات اتحلّت (0% ← 96%)** في دورة التطور التانية (13 ديسمبر) بـ lifter احتياطي بـgoto (`looplift.py`)، بس الكود الناتج متضخّم (~13x): الهدف الجاي تحويله لـ`for` مقروء.
 - التمويه (MBA) ما وقفش المُفكّك من ناحية الصحة، لأن الرفع الرمزي بيحافظ على المعنى حرفياً. يعني **الصحة لوحدها مقياس ناقص**: عشان كده بنقيس كمان "التضخّم" (bloat = حجم الكود المسترجع ÷ حجم الأصلي). الهدف الجاي: كود صحيح **ومقروء**.
 - في حلقة اللعب الذاتي (30 جولة) المُخبّئ صعّد من المستوى 0 لـ 4 في 12 جولة، وبعدها المُفكّك وقف عند الحلقات.
+- **FakkakBench-Hard (20 ديسمبر 2026):** بعد ما الـbench الكلاسيكي اتشبّع (100%)، اتضافت 6 مستويات أصعب L7–L12: `switch` بجدول قفز، حلقات متداخلة على مصفوفة في الـstack، تعاوديّة، struct بمؤشر، حساب signed/unsigned مختلط بقسمة magic-number، وتسطيح control-flow. خط الأساس للـlifter: **1/90 (1%)**، والمستويات 0–6 متجمّدة زي ما هي. `python -m fakkak bench --suite hard` — التفاصيل في [results/hard_baseline.md](results/hard_baseline.md).
 
 ## المُفكّك الذكي (hybrid + Gemini 3.5 Flash المجاني)
 
@@ -97,6 +98,7 @@ Qwen2.5-Coder-1.5B اتدرّب إيبوك واحد على بيانات المص
 ```bash
 pip install -e ".[dev]"
 python -m fakkak bench --per-level 10          # المعيار الثابت
+python -m fakkak bench --suite hard --per-level 15   # FakkakBench-Hard (L7-L12)؛ أو --levels 7-12
 python -m fakkak arena --rounds 30             # حلقة اللعب الذاتي
 pytest -q
 ```
@@ -166,7 +168,7 @@ python -m fakkak agent mcp                               # نفس الأدوات
 - A **Judge** compiles the recovered C and runs **differential tests** (edge cases + random 64-bit inputs) against the original. Win = all outputs match.
 - A **curriculum** escalates difficulty as the Seeker wins; every episode is logged as ground-truth training data.
 
-v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** **100% of .rodata table lookups** (added by the Fakkak Evolve loop, Dec 11 2026: the lifter dumps the table as a C array), and **100% of loops** (Evolve cycles 2-3, Dec 13/15 2026: a goto-based fallback lifter keeps registers and flags as C variables; output is bloated ~13x, so readable `for` recovery is the next goal) — overall 175/175 (100%); the LLM Seeker's frontier is now readability and unseen shapes. Previously this was the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
+v0 ships a from-scratch symbolic x86-64 lifter (no LLM) as the baseline Seeker. On 175 challenges it solves **100% of straight-line, branchy and MBA-obfuscated functions (even stripped, -O3)** **100% of .rodata table lookups** (added by the Fakkak Evolve loop, Dec 11 2026: the lifter dumps the table as a C array), and **100% of loops** (Evolve cycles 2-3, Dec 13/15 2026: a goto-based fallback lifter keeps registers and flags as C variables; output is bloated ~13x, so readable `for` recovery is the next goal) — overall 175/175 (100%); the LLM Seeker's frontier is now readability and unseen shapes. Because the classic bench saturated, **FakkakBench-Hard** (Dec 20 2026, `python -m fakkak bench --suite hard`) adds levels 7-12 — jump-table switches, nested loops over stack arrays, recursion, structs passed by pointer, mixed signed/unsigned 64-bit arithmetic with magic-number division, and control-flow flattening; the lifter scores 1/90 there ([results/hard_baseline.md](results/hard_baseline.md)), while levels 0-6 stay byte-identical. Previously this was the frontier for the optional LLM Seeker (Gemini free tier / Ollama / any OpenAI-compatible endpoint, with counterexample-guided self-repair). Correctness alone is not enough (MBA did not stop the lifter), so we also track **bloat** (recovered size / original size) as a readability metric.
 
 **Fakkak Agent v0** (`python -m fakkak agent BINARY "question"`, also an MCP server) answers Arabic questions about an ELF x86-64 binary with an Arabic report in which every claim carries its addresses and a replayable check, tiered smt_proven / test_proven / refuted / unverifiable (angr+z3 proofs, differential execution in Unicorn, counterexamples), plus behaviour-spec mining and a verified function memory. See [docs/AGENT.md](docs/AGENT.md).
 
