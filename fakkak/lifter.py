@@ -7,7 +7,9 @@ temporary per computed value, so the output stays linear in size.
 What it handles: integer ALU ops, lea, shifts, mul/div (incl. the multiply-high
 trick gcc uses for division by constants), cmov/setcc, stack slots at -O0,
 constant loads from .rodata, table lookups (constant .rodata base + symbolic index,
-recovered as a C byte array), forward branches (emitted as if/else).
+recovered as a C byte array), forward branches (emitted as if/else), and gcc's
+relative jump tables for dense `switch` (the `jmp reg` is resolved: the bound comes
+from the dominating `cmp/ja` or an `and` mask, each case is lifted as its own path).
 What it does NOT handle (and says so): loops (back-edges), calls, pointer
 dereferences of symbolic values, SIMD. Those are exactly the levels where the
 Hider beats it and the LLM Seeker has to take over.
@@ -46,6 +48,7 @@ def _regtable():
 
 
 REGS = _regtable()
+HIGH8 = {"ah": "rax", "bh": "rbx", "ch": "rcx", "dh": "rdx"}   # bits 8..15 of the base register
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,7 @@ class State:
     mem: dict = field(default_factory=dict)     # stack offset -> (value, size)
     flags: tuple | None = None
     visited: frozenset = frozenset()
+    bounds: dict = field(default_factory=dict)  # expr text -> inclusive unsigned max on this path
 
 
 class Lifter:
@@ -84,6 +88,9 @@ class Lifter:
         self.tables = {}
         self.globals = []
         self._out, self._ind = [], "    "
+        self.defs = {}      # temp name -> defining expression text
+        self.treads = {}    # temp name -> (table base, offset expr, size) for .rodata reads
+        self.jump_tables = []   # (jmp address, table base, n entries) resolved
 
     # ---------------- helpers ----------------
     def insn_at(self, addr):
@@ -100,6 +107,7 @@ class Lifter:
         self.ntemp += 1
         name = f"t{self.ntemp}"
         out.append(f"{ind}uint64_t {name} = {e.s};")
+        self.defs[name] = e.s
         return E(name)
 
     @staticmethod
@@ -186,9 +194,17 @@ class Lifter:
         self.ntemp += 1
         t = f"t{self.ntemp}"
         out.append(f"{ind}uint64_t {t} = 0; __builtin_memcpy(&{t}, {name} + ({off.s}), {size});")
+        self.treads[t] = (base, off, size)
         return E(t)
 
     def get_reg(self, name, st):
+        if name in HIGH8:
+            v = st.regs.get(HIGH8[name])
+            if v is None or isinstance(v, SP):
+                raise LiftError(f"read of undefined register {name}")
+            if v.const is not None:
+                return E.c((v.const >> 8) & 0xFF)
+            return E(f"((({v.s}) >> 8) & 0xffULL)")
         base, size = REGS[name]
         v = st.regs.get(base)
         if v is None:
@@ -225,6 +241,14 @@ class Lifter:
 
     def write(self, ins, op, st, val, out, ind):
         size = op.size
+        if op.type == X86_OP_REG and ins.reg_name(op.reg) in HIGH8:
+            base = HIGH8[ins.reg_name(op.reg)]
+            old = st.regs.get(base, E.c(0))
+            if isinstance(old, SP):
+                raise LiftError("partial write to sp")
+            st.regs[base] = self.temp(
+                E(f"(({old.s} & 0xffffffffffff00ffULL) | (({val.s} & 0xffULL) << 8))"), out, ind)
+            return
         if op.type == X86_OP_REG:
             base, _ = REGS[ins.reg_name(op.reg)]
             if isinstance(val, SP):
@@ -303,18 +327,102 @@ class Lifter:
                 return
             if mn == "jmp":
                 if ops[0].type != X86_OP_IMM:
-                    raise LiftError("indirect jump")
+                    self.jump_table(ins, st, out, ind)
+                    return
                 addr = ops[0].imm; continue
             if mn.startswith("j"):
                 c = self.cond(mn[1:], st)
                 if ops[0].type != X86_OP_IMM:
                     raise LiftError("indirect jcc")
+                taken, fall = copy.deepcopy(st), st
+                self._learn_bound(mn[1:], taken, fall)
                 out.append(f"{ind}if {c} {{")
-                self.run(ops[0].imm, copy.deepcopy(st), out, ind + "    ")
+                self.run(ops[0].imm, taken, out, ind + "    ")
                 out.append(f"{ind}}}")
                 addr = nxt; continue
             self.step(ins, st, out, ind)
             addr = nxt
+
+    # ---------------- jump tables ----------------
+    def _learn_bound(self, cc, taken, fall):
+        """Record `x <= C` (unsigned) on whichever side of a cmp-with-constant branch implies it."""
+        f = taken.flags
+        if not f or f[0] != "cmp" or f[2] is None or f[2].const is None or f[1].const is not None:
+            return
+        x, c = f[1].s, f[2].const
+        cc = {"nbe": "a", "na": "be", "nae": "b", "c": "b", "nb": "ae", "nc": "ae"}.get(cc, cc)
+        side = {"a": (fall, c), "be": (taken, c), "b": (taken, c - 1), "ae": (fall, c - 1)}.get(cc)
+        if side and side[1] >= 0:
+            side[0].bounds[x] = min(side[1], side[0].bounds.get(x, M64))
+
+    def _names(self, text, depth=6):
+        """Temp names reachable from an expression through their definitions."""
+        import re
+        seen, todo = [], re.findall(r"\bt\d+\b", text)
+        while todo and depth:
+            nxt = []
+            for n in todo:
+                if n not in seen:
+                    seen.append(n)
+                    nxt += re.findall(r"\bt\d+\b", self.defs.get(n, ""))
+            todo, depth = nxt, depth - 1
+        return seen
+
+    def _index_bound(self, off: E, st, scale: int):
+        """How many table entries can the offset reach on this path? From a dominating
+        unsigned compare on the index, or from an `& (2^k-1)` mask on it."""
+        import re
+        cands = [off.s] + self._names(off.s)
+        for n in cands:
+            if n in st.bounds:
+                return st.bounds[n] + 1
+        best = None
+        for n in cands:      # an `& (2^k-1)` mask on the index (top-level of its definition)
+            d = self.defs.get(n, n)
+            for m in re.finditer(r"& (0x[0-9a-f]+|\d+)ULL\)", d):
+                v = int(m.group(1), 0)
+                if v and v & (v + 1) == 0 and v < 4096:
+                    best = v + 1 if best is None else min(best, v + 1)
+            if best is not None:
+                return best
+        return None
+
+    def jump_table(self, ins, st, out, ind):
+        """Resolve gcc's PIC jump table: target = T + sext32(T[idx])."""
+        tgt = self.read(ins, ins.operands[0], st, 8)
+        if isinstance(tgt, SP) or tgt.const is not None:
+            raise LiftError("indirect jump")
+        reads = [n for n in self._names(tgt.s) if n in self.treads and self.treads[n][2] == 4]
+        if not reads:
+            raise LiftError("indirect jump (not a jump table)")
+        base, off, _ = self.treads[reads[0]]
+        n = self._index_bound(off, st, 4)
+        text_lo, text_hi = self.bin.text_lo, self.bin.text_hi
+        targets = []
+        for k in range(n if n is not None else 512):
+            try:
+                raw = self.bin._bytes_at(base + 4 * k, 4)
+            except ValueError:
+                break
+            t = (base + int.from_bytes(raw, "little", signed=True)) & M64
+            if not text_lo <= t < text_hi:
+                if n is not None:
+                    raise LiftError("jump-table entry outside .text")
+                break
+            targets.append(t)
+        if not targets:
+            raise LiftError("empty jump table")
+        self.jump_tables.append((ins.address, base, len(targets)))
+        # Same target for several indices (holes -> default) are merged into one case.
+        groups = {}
+        for k, t in enumerate(targets):
+            groups.setdefault(t, []).append(k)
+        for t, ks in groups.items():
+            conds = " || ".join(f"{off.s} == {4 * k}ULL" for k in ks)
+            out.append(f"{ind}if ({conds}) {{")
+            self.run(t, copy.deepcopy(st), out, ind + "    ")
+            out.append(f"{ind}}}")
+        out.append(f"{ind}return 0; /* jump table index out of range: unreachable */")
 
     def step(self, ins, st, out, ind):
         mn, ops = ins.mnemonic, ins.operands
@@ -350,7 +458,7 @@ class Lifter:
             st.regs["rsp"] = st.regs["rbp"]
             sp = st.regs["rsp"]; v, _ = st.mem[sp.off]
             st.regs["rbp"] = v; st.regs["rsp"] = SP(sp.off + 8); return
-        if mn in ("add", "sub") and ops[0].type == X86_OP_REG and isinstance(st.regs.get(REGS[ins.reg_name(ops[0].reg)][0]), SP):
+        if mn in ("add", "sub") and ops[0].type == X86_OP_REG and isinstance(st.regs.get(REGS.get(ins.reg_name(ops[0].reg), (None, 0))[0]), SP):
             sp = st.regs[REGS[ins.reg_name(ops[0].reg)][0]]
             d = R(1).const
             if d is None:

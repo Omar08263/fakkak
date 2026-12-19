@@ -88,6 +88,15 @@ def investigate(binary: str, question: str = "", out: str | None = None, max_fun
     emu = Emulator(path, info)
     mem = FunctionMemory() if use_memory else None
     funcs = [f for f in info.user_functions() if f.name != "main"]
+    from . import capabilities as _caps, crypto as _crypto
+    try:
+        crypto_res = _crypto.scan(info)
+    except Exception as e:  # noqa: BLE001 - a scan failure must not sink the report
+        crypto_res = {"findings": [], "summary_ar": f"تعذّر فحص بصمات التشفير ({e})"}
+    try:
+        caps_res = _caps.scan(info, functions=info.user_functions(), crypto_res=crypto_res)
+    except Exception as e:  # noqa: BLE001
+        caps_res = {"capabilities": [], "rules": 0, "summary_ar": f"تعذّر فحص القدرات ({e})"}
     focus = _focus(question, info, funcs)
     order = focus + [f for f in funcs if f not in focus]
     order = order[:max_functions]
@@ -130,10 +139,16 @@ def investigate(binary: str, question: str = "", out: str | None = None, max_fun
             if mem and v["tier"] in ("smt_proven", "test_proven") and not (fr["memory"] and fr["memory"]["match"] == "exact"):
                 mem.store(info, f, sig, src, v["tier"], "", {"passed": v.get("passed"), "total": v.get("total")})
         # 4) behaviour spec
-        sp = mine(emu, info, f, sig, seed=seed)
+        try:
+            sp = mine(emu, info, f, sig, seed=seed)
+        except Exception as e:  # noqa: BLE001 - a wrong guessed signature can crash the probe run
+            sp = {"claims": [], "facts": {}, "table": None, "error": str(e)}
         fr["spec"] = sp
         fr["claims"].extend(sp["claims"])
         fr["role"], fr["desc"] = describe(f.name, sig, x, sp["facts"])
+        cnames = [c["name"] for c in crypto_res["findings"] if f.name in c["functions"]]
+        if cnames:
+            fr["desc"] = fr["desc"][:-1] + f"؛ فيها/بتشير لثوابت {'، '.join(cnames)} (بصمات تشفير/تجزئة)."
         all_claims.extend(fr["claims"])
         results.append(fr)
 
@@ -149,6 +164,10 @@ def investigate(binary: str, question: str = "", out: str | None = None, max_fun
         if r["verdict"]:
             line += f" الكود المسترجع: {ICON['proven' if r['verdict']['tier'] in ('smt_proven', 'test_proven') else ('refuted' if r['verdict']['tier'] == 'refuted' else 'unverifiable')]} ({TIER_AR[r['verdict']['tier']]})."
         answer.append(line)
+    if crypto_res["findings"]:
+        answer.append("- " + crypto_res["summary_ar"] + ".")
+    if caps_res["capabilities"]:
+        answer.append("- " + caps_res["summary_ar"] + ".")
 
     # ---------- markdown ----------
     n_ok = sum(c.status == "proven" for c in all_claims)
@@ -170,6 +189,7 @@ def investigate(binary: str, question: str = "", out: str | None = None, max_fun
            f"- عدد الدوال المكتشفة: {len(info.functions())} (منها {len(funcs)} دالة للمستخدم غير main)",
            "- نصوص لافتة: " + ("، ".join(f"`{s['text'][:40]}` @ `{s['addr']:#x}`" for s in
                                    [x for x in info.strings(3) if x["section"] in (".rodata", ".data")][:10]) or "لا يوجد"), "",
+           *_crypto.markdown(crypto_res), *_caps.markdown(caps_res),
            "## جدول الدوال", "", "| الدالة | العنوان | الحجم | التوقيع المستنتج | حلقات | الدور المرجّح | C مُثبت؟ |",
            "|---|---|---|---|---|---|---|"]
     for r in results:
@@ -236,4 +256,5 @@ def investigate(binary: str, question: str = "", out: str | None = None, max_fun
     return {"report_md": report, "out": out, "claims": {"proven": n_ok, "refuted": n_bad, "unverifiable": n_unk},
             "functions": [{"name": r["func"].name, "addr": hex(r["func"].addr), "sig": r["sig"], "role": r["role"],
                            "recovered_tier": r["verdict"]["tier"] if r["verdict"] else None} for r in results],
+            "crypto": crypto_res["findings"], "capabilities": caps_res["capabilities"],
             "summary_ar": f"اتحللت {len(results)} دالة: {n_ok} ادعاء مُثبت، {n_bad} مرفوض، {n_unk} غير مُتحقق."}

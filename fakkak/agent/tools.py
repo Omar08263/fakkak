@@ -224,6 +224,16 @@ def tool_investigate(binary: str, question: str = "", out: str | None = None, ma
     return investigate(binary, question, out=out, max_functions=max_functions)
 
 
+def tool_crypto(binary: str) -> dict:
+    from .crypto import scan
+    return scan(info_for(binary))
+
+
+def tool_capabilities(binary: str) -> dict:
+    from .capabilities import scan
+    return scan(info_for(binary))
+
+
 TOOLS = {
     "inspect": (tool_inspect, "ELF header, arch, sections, symbols, imports and strings with addresses. فحص عام للملف.",
                 {"binary": ("string", "path to the ELF binary", True), "max_strings": ("integer", "max strings", False)}),
@@ -254,6 +264,10 @@ TOOLS = {
             {"binary": ("string", "path", True), "function": ("string", "function", True),
              "returns": ("integer", "target return value", False), "returns_not": ("integer", "any value but this", False),
              "sig": ("string", "signature", False), "budget": ("integer", "max executions", False)}),
+    "crypto": (tool_crypto, "Crypto/hash/CRC constant detector (MD5, SHA-1/2, CRC-32/32C/64/16, AES, ChaCha, TEA, FNV, Murmur, xxHash...) with addresses and the functions using them. بصمات التشفير.",
+               {"binary": ("string", "path", True)}),
+    "capabilities": (tool_capabilities, "capa-style capability tags (network, process, file, anti-debug, crypto...) from Fakkak's own YAML rules, Arabic, with evidence addresses. قدرات البرنامج.",
+                     {"binary": ("string", "path", True)}),
     "investigate": (tool_investigate, "Full pipeline: binary + Arabic question -> Arabic Markdown report with evidence, recovered C, verified claims, limitations.",
                     {"binary": ("string", "path", True), "question": ("string", "question (Arabic ok)", False),
                      "out": ("string", "write report to this .md path", False), "max_functions": ("integer", "cap", False)}),

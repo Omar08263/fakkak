@@ -1,0 +1,232 @@
+# Fakkak capability rules (own rule set, MIT). Format inspired by Mandiant capa
+# (rules are Apache-2.0; none are copied here). Each rule says WHAT a program or
+# function can do, in Arabic, from evidence: imports it calls, strings it uses,
+# instructions, crypto constants (fakkak/agent/crypto.py) and structural traits.
+#
+# Features:  import: name | /regex/    string: /regex/    mnemonic: name
+#            crypto: <rule id> | family:<hash|crc|cipher|prng|encoding|checksum>
+#            characteristic: indirect-jump | jump-table | threaded-dispatch | loop | syscall-insn
+# Combinators: all: [...]   any: [...]   not: {...}   n: {count: K, of: [...]}
+# scope: function (evidence inside one function) or file (anywhere in the binary).
+
+- id: read-file
+  name_ar: يقرأ ملفات من القرص
+  namespace: host-interaction/file-system/read
+  scope: function
+  match:
+    any:
+      - import: /^(fopen|fopen64|open|open64|openat)$/
+      - import: /^(fread|fgets|getline|read|pread|mmap)$/
+
+- id: write-file
+  name_ar: يكتب ملفات على القرص
+  namespace: host-interaction/file-system/write
+  scope: function
+  match:
+    any:
+      - import: /^(fwrite|fputs|fputc|fprintf|write|pwrite|rename|unlink|remove)$/
+
+- id: net-client
+  name_ar: يتصل بالشبكة كعميل (socket + connect/send)
+  namespace: communication/socket/client
+  scope: file
+  match:
+    all:
+      - import: socket
+      - any:
+          - import: connect
+          - import: /^(send|sendto|sendmsg)$/
+
+- id: net-server
+  name_ar: يفتح منفذ شبكة ويستقبل اتصالات (bind/listen/accept)
+  namespace: communication/socket/server
+  scope: file
+  match:
+    all:
+      - import: socket
+      - import: bind
+      - any:
+          - import: listen
+          - import: /^accept4?$/
+          - import: recvfrom
+
+- id: dns
+  name_ar: يحلّ أسماء نطاقات (DNS)
+  namespace: communication/dns
+  scope: function
+  match:
+    any:
+      - import: /^(getaddrinfo|gethostbyname2?|res_query)$/
+
+- id: http-url
+  name_ar: فيه عناوين ويب (URL) مكتوبة جوّه البرنامج
+  namespace: communication/http
+  scope: file
+  match:
+    string: /https?:\/\/[\w.-]+/
+
+- id: run-program
+  name_ar: يشغّل برامج أو أوامر shell تانية
+  namespace: host-interaction/process/create
+  scope: function
+  match:
+    any:
+      - import: /^(system|popen|execve|execv|execvp|execl|execlp|execle|posix_spawnp?)$/
+
+- id: fork-process
+  name_ar: ينسخ نفسه لعملية جديدة (fork)
+  namespace: host-interaction/process/create
+  scope: function
+  match:
+    import: /^(fork|vfork|clone)$/
+
+- id: dynamic-load
+  name_ar: يحمّل مكتبات وقت التشغيل (dlopen/dlsym)
+  namespace: linking/runtime-linking
+  scope: function
+  match:
+    import: /^(dlopen|dlsym|dlmopen)$/
+
+- id: anti-debug-ptrace
+  name_ar: يكتشف وجود منقّح (debugger) — ptrace أو TracerPid
+  namespace: anti-analysis/anti-debugging
+  scope: function
+  match:
+    any:
+      - import: ptrace
+      - string: /TracerPid/
+
+- id: timing-check
+  name_ar: يقيس الزمن بعدّاد المعالج (rdtsc) — ممكن فحص توقيت ضد التحليل
+  namespace: anti-analysis/anti-debugging/timing
+  scope: function
+  match:
+    mnemonic: rdtsc
+
+- id: vm-detect
+  name_ar: يفحص هل شغّال جوّه آلة افتراضية (cpuid أو أسماء hypervisor)
+  namespace: anti-analysis/anti-vm
+  scope: function
+  match:
+    any:
+      - mnemonic: cpuid
+      - string: /(VMware|VirtualBox|VBox|QEMU|KVMKVMKVM|hypervisor)/
+
+- id: exec-memory
+  name_ar: يغيّر صلاحيات الذاكرة أو يحجز ذاكرة قابلة للتنفيذ (mprotect/mmap)
+  namespace: host-interaction/memory
+  scope: function
+  match:
+    import: /^(mprotect|mmap|mmap64)$/
+
+- id: raw-syscall
+  name_ar: يستدعي النواة مباشرة بتعليمة syscall (من غير libc)
+  namespace: host-interaction/syscall
+  scope: function
+  match:
+    characteristic: syscall-insn
+
+- id: env-vars
+  name_ar: يقرأ أو يغيّر متغيرات البيئة
+  namespace: host-interaction/environment-variable
+  scope: function
+  match:
+    import: /^(getenv|secure_getenv|setenv|putenv|unsetenv)$/
+
+- id: get-time
+  name_ar: يقرأ الوقت/التاريخ
+  namespace: host-interaction/time
+  scope: function
+  match:
+    import: /^(time|gettimeofday|clock_gettime|localtime|localtime_r|gmtime|strftime)$/
+
+- id: random
+  name_ar: يولّد أرقام عشوائية
+  namespace: data-manipulation/prng
+  scope: function
+  match:
+    any:
+      - import: /^(rand|rand_r|srand|random|srandom|getrandom|arc4random)$/
+      - crypto: family:prng
+
+- id: hash-data
+  name_ar: يحسب تجزئة/بصمة أو CRC للبيانات
+  namespace: data-manipulation/hashing
+  scope: function
+  match:
+    any:
+      - crypto: family:hash
+      - crypto: family:crc
+      - crypto: family:checksum
+
+- id: encrypt-data
+  name_ar: يشفّر أو يفك تشفير بيانات (ثوابت خوارزمية تشفير)
+  namespace: data-manipulation/encryption
+  scope: function
+  match:
+    crypto: family:cipher
+
+- id: base64
+  name_ar: يرمّز أو يفك ترميز Base64
+  namespace: data-manipulation/encoding/base64
+  scope: file
+  match:
+    crypto: base64
+
+- id: secret-compare
+  name_ar: يقارن مدخل بنص سري (مفتاح/سيريال/كلمة مرور)
+  namespace: host-interaction/authentication
+  scope: function
+  match:
+    all:
+      - import: /^(strcmp|strncmp|strcasecmp|memcmp|strstr)$/
+      - any:
+          - string: /(key|serial|licen[cs]e|pass(word)?|token|secret|مفتاح|ترخيص)/i
+          - string: /^[A-Z0-9]{2,6}-/
+
+- id: persistence
+  name_ar: يلمس أماكن التشغيل التلقائي (cron/systemd/bashrc/autostart)
+  namespace: persistence
+  scope: file
+  match:
+    string: /(\/etc\/cron|crontab|\/etc\/init\.d|systemd\/system|\.bashrc|\.profile|autostart)/
+
+- id: privileges
+  name_ar: يغيّر هوية/صلاحيات العملية (setuid/setgid)
+  namespace: host-interaction/process/privileges
+  scope: function
+  match:
+    import: /^(setuid|setgid|seteuid|setegid|setresuid|setreuid|capset)$/
+
+- id: signals
+  name_ar: يتعامل مع إشارات النظام (signal/sigaction)
+  namespace: host-interaction/process/signal
+  scope: function
+  match:
+    import: /^(signal|sigaction|raise|kill)$/
+
+- id: threads
+  name_ar: يشغّل خيوط متوازية (threads)
+  namespace: host-interaction/thread
+  scope: function
+  match:
+    import: /^(pthread_create|thrd_create)$/
+
+- id: cff-dispatcher
+  name_ar: شكل dispatcher لتسطيح control-flow (قفزة غير مباشرة جوّه حلقة، أو أكتر من قفزة محسوبة) — احتمال تمويه
+  namespace: anti-analysis/obfuscation/control-flow-flattening
+  scope: function
+  confidence: منخفضة
+  match:
+    any:
+      - characteristic: threaded-dispatch
+      - all:
+          - characteristic: indirect-jump
+          - characteristic: loop
+
+- id: jump-table
+  name_ar: فيه switch كثيف متترجم لجدول قفز
+  namespace: compiler/switch
+  scope: function
+  match:
+    characteristic: jump-table

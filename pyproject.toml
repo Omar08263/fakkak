@@ -9,7 +9,7 @@ description = "فكّك — Arabic-first, open-source agentic reverse engineerin
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
-dependencies = ["capstone>=5", "pyelftools>=0.29", "unicorn>=2"]
+dependencies = ["capstone>=5", "pyelftools>=0.29", "unicorn>=2", "pyyaml>=5"]
 
 [project.optional-dependencies]
 llm = ["litellm"]
@@ -23,3 +23,6 @@ fakkak = "fakkak.cli:main"
 
 [tool.setuptools]
 packages = ["fakkak", "fakkak.agent"]
+
+[tool.setuptools.package-data]
+"fakkak.agent" = ["rules/*.yml"]
