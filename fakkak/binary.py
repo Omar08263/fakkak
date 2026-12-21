@@ -120,8 +120,24 @@ class Binary:
         insns = self.disasm(start, 600, stop_at_ret=False)
         pending_max = start
         out = []
+        lea_consts = []
         for ins in insns:
             out.append(ins)
+            if ins.mnemonic == "lea" and ins.operands[1].type == X86_OP_MEM and ins.operands[1].mem.base \
+                    and ins.reg_name(ins.operands[1].mem.base) == "rip":
+                lea_consts.append(ins.address + ins.size + ins.operands[1].mem.disp)
+            if ins.mnemonic == "jmp" and ins.operands and ins.operands[0].type != X86_OP_IMM:
+                # indirect jump: the PIC jump-table entries are code too; keep sweeping to them
+                for base in lea_consts:
+                    for k in range(256):
+                        try:
+                            v = int.from_bytes(self._bytes_at(base + 4 * k, 4), "little", signed=True)
+                        except ValueError:
+                            break
+                        t = base + v
+                        if not start <= t < start + 0x3000:
+                            break
+                        pending_max = max(pending_max, t)
             if ins.mnemonic.startswith("j") and ins.operands and ins.operands[0].type == X86_OP_IMM:
                 pending_max = max(pending_max, ins.operands[0].imm)
             if ins.address >= pending_max and (ins.mnemonic == "ret" or (

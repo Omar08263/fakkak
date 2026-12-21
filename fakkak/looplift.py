@@ -29,7 +29,7 @@ def _cond(cc):
     return t[cc]
 
 
-def lift_loops(func, max_insns: int = 400) -> str:
+def lift_loops(func, max_insns: int = 400, binary=None) -> str:
     insns = list(func.insns)
     if len(insns) > max_insns:
         raise LiftError("function too large for loop lifter")
@@ -42,9 +42,66 @@ def lift_loops(func, max_insns: int = 400) -> str:
                 raise LiftError("jump outside function")
             targets.add(i.operands[0].imm)
         elif i.mnemonic == "jmp" or i.mnemonic.startswith("j"):
-            raise LiftError("indirect jump")
+            if not (i.mnemonic == "jmp" and i.operands and i.operands[0].type == X86_OP_REG
+                    and binary is not None):
+                raise LiftError("indirect jump")
     out = []
     emit = out.append
+    # ---- static facts: rip-relative lea constants, stack-pointer deltas ----
+    consts = {}      # reg -> absolute address from `lea reg, [rip+d]`
+    delta, rsp_at, rbp_delta = 0, {}, None
+    for i in insns:
+        rsp_at[i.address] = delta
+        mn, ops = i.mnemonic, i.operands
+        if mn == "push":
+            delta -= 8
+        elif mn == "pop":
+            delta += 8
+        elif mn in ("sub", "add") and ops[0].type == X86_OP_REG and i.reg_name(ops[0].reg) == "rsp" \
+                and ops[1].type == X86_OP_IMM:
+            delta += -ops[1].imm if mn == "sub" else ops[1].imm
+        elif mn == "mov" and ops[0].type == X86_OP_REG and i.reg_name(ops[0].reg) == "rbp" \
+                and ops[1].type == X86_OP_REG and i.reg_name(ops[1].reg) == "rsp":
+            rbp_delta = delta
+        elif mn == "lea" and ops[1].type == X86_OP_MEM and ops[1].mem.base and \
+                i.reg_name(ops[1].mem.base) == "rip" and ops[0].size == 8:
+            consts.setdefault(i.reg_name(ops[0].reg), i.address + i.size + ops[1].mem.disp)
+    tables = {}      # base addr -> list of int32 entries
+    jump_targets = []
+    uses_stk = [False]
+
+    def table_entries(base):
+        if base not in tables:
+            ents = []
+            for k in range(256):
+                try:
+                    raw = binary._bytes_at(base + 4 * k, 4)
+                except ValueError:
+                    break
+                v = int.from_bytes(raw, "little", signed=True)
+                if (base + v) not in by_addr:
+                    break
+                ents.append(v)
+            if not ents:
+                raise LiftError("empty jump table")
+            tables[base] = ents
+            for v in ents:
+                targets.add(base + v)
+                jump_targets.append(base + v)
+        return tables[base]
+
+    def stk_index(ins, op):
+        mo = op.mem
+        if mo.index or mo.segment or not mo.base:
+            return None
+        b = ins.reg_name(mo.base)
+        if b == "rsp":
+            d = rsp_at[ins.address]
+        elif b == "rbp" and rbp_delta is not None:
+            d = rbp_delta
+        else:
+            return None
+        return 4096 + d + mo.disp
 
     def rd(ins, op, size=None):
         size = size or op.size
@@ -53,9 +110,26 @@ def lift_loops(func, max_insns: int = 400) -> str:
         if op.type == X86_OP_REG:
             base, s = REGS[ins.reg_name(op.reg)]
             return base if s == 8 else f"({base} & 0x{MASK[s]:x}ULL)"
+        if op.type == X86_OP_MEM:
+            mo = op.mem
+            if mo.base and mo.index and not mo.segment and size == 4 and mo.scale == 4:
+                bn = ins.reg_name(mo.base)
+                if bn in consts and not mo.disp:
+                    ents = table_entries(consts[bn])
+                    return (f"((uint64_t)(uint32_t)T_{consts[bn]:x}[(({rd(ins, type('o', (), {'type': X86_OP_REG, 'reg': mo.index, 'size': 8})())}) % {len(ents)}ULL)])")
+            si = stk_index(ins, op)
+            if si is not None and 0 <= si < 8192 and size in (1, 2, 4, 8):
+                uses_stk[0] = True
+                return f"ld{size}({si})"
         raise LiftError("memory operand not supported")
 
     def wr(ins, op, val):
+        if op.type == X86_OP_MEM:
+            si = stk_index(ins, op)
+            if si is not None and 0 <= si < 8192 and op.size in (1, 2, 4, 8):
+                uses_stk[0] = True
+                emit(f"st{op.size}({si}, {val});")
+                return
         if op.type != X86_OP_REG:
             raise LiftError("store not supported")
         base, s = REGS[ins.reg_name(op.reg)]
@@ -78,6 +152,30 @@ def lift_loops(func, max_insns: int = 400) -> str:
         m = f"0x{MASK[s]:x}ULL"
         msb = f"0x{1 << (s * 8 - 1):x}ULL"
         if mn.startswith("nop") or mn in ("endbr64",):
+            continue
+        if mn == "leave":
+            continue
+        if mn in ("sub", "add", "mov") and ops[0].type == X86_OP_REG and ins.reg_name(ops[0].reg) in ("rsp",):
+            continue
+        if mn == "mov" and ops[0].type == X86_OP_REG and ins.reg_name(ops[0].reg) == "rbp" \
+                and ops[1].type == X86_OP_REG and ins.reg_name(ops[1].reg) == "rsp":
+            continue
+        if mn == "lea" and ops[1].type == X86_OP_MEM and ops[1].mem.base and ins.reg_name(ops[1].mem.base) == "rip":
+            wr(ins, ops[0], f"0x{ins.address + ins.size + ops[1].mem.disp:x}ULL"); continue
+        if mn == "jmp" and ops[0].type == X86_OP_REG:
+            r = rd(ins, ops[0])
+            bases = [b for b, e in tables.items()]
+            if not bases:
+                raise LiftError("indirect jump (not a jump table)")
+            seen = set()
+            for b in bases:
+                for v in tables[b]:
+                    t = (b + v) & M64
+                    if t not in seen:
+                        seen.add(t)
+                        emit(f"if ({r} == 0x{t:x}ULL) goto L_{t:x};")
+            emit("return 0; /* unreachable */"); continue
+        if mn == "notrack":
             continue
         if mn in ("push", "pop"):
             if ops[0].type == X86_OP_REG and REGS[ins.reg_name(ops[0].reg)][0] in \
@@ -160,8 +258,15 @@ def lift_loops(func, max_insns: int = 400) -> str:
             wr(ins, ops[0], f"({_cond(mn[3:])} ? 1ULL : 0ULL)"); continue
         raise LiftError(f"loop lifter: unsupported instruction {mn} {ins.op_str}")
     emit("return rax;")
+    pre = ""
+    for b, ents in tables.items():
+        pre += f"static const int32_t T_{b:x}[] = {{" + ", ".join(str(v) for v in ents) + "};\n"
+    if uses_stk[0]:
+        pre += ("static uint8_t stk[8192];\n#include <string.h>\n"
+                + "".join(f"static uint64_t ld{n}(int o) {{ uint64_t v = 0; memcpy(&v, stk + o, {n}); return v; }}\n"
+                          f"static void st{n}(int o, uint64_t v) {{ memcpy(stk + o, &v, {n}); }}\n" for n in (1, 2, 4, 8)))
     decl = "    uint64_t " + " = 0, ".join(_ALL) + " = 0;\n    int zf = 0, sf = 0, cf = 0, of = 0;\n"
     decl += "    rdi = a; rsi = b; (void)rbx; (void)rbp; (void)r8; (void)r9; (void)r10; (void)r11;\n"
     decl = decl.replace("rdi = 0", "rdi = 0").replace("rsi = 0", "rsi = 0")
     body = "\n".join("    " + l for l in out)
-    return "uint64_t target(uint64_t a, uint64_t b) {\n" + decl + body + "\n}"
+    return pre + "uint64_t target(uint64_t a, uint64_t b) {\n" + decl + body + "\n}"

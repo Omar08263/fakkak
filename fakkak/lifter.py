@@ -561,7 +561,7 @@ class Lifter:
             if "loop" not in str(e):
                 raise
             from .looplift import lift_loops
-            return lift_loops(func)
+            return lift_loops(func, binary=self.bin)
         if not body[-1].startswith("    return"):
             body.append("    return 0; /* unreachable */")
         pre = "".join(g + "\n" for g in self.globals)
